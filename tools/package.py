@@ -1,12 +1,12 @@
 """Puts a finished build into the public download repo: python3 tools/package.py PATH-TO-GrammarChat-Release
 
 Writes latest.zip (the plugin), repo.json (what Dalamud reads) and icon.png there. No source code goes in.
-Run after: dotnet build GrammarChat.csproj -c Release -p:Author=Marshox
+Run after: dotnet build GrammarChat.csproj -c Release -p:Author=Diasoxixx
 """
 import json, re, sys, time, zipfile
 from pathlib import Path
 
-repo = "Marshox/GrammarChat-Release"
+repo = "Diasoxixx/GrammarChat-Release"
 raw = f"https://raw.githubusercontent.com/{repo}/main"
 out = Path("bin/Release")
 dist = Path(sys.argv[1])
