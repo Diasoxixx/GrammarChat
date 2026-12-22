@@ -1,0 +1,95 @@
+# 0.47
+- Game words stay as you wrote them. Grammar checks now know they are FFXIV chat. Game slang and short forms (mit, LB3, o7, MSQ, ilvl, glam, job names...), the game's own names (places, duties, jobs, peoples, NPCs, enemies, items, mounts, minions), the names of people you chat with, your party and yourself, and your own words are found in each message, and the AI is told to keep exactly those. Fixing their capital letters is still allowed, and so is a plural.
+- Suggestions that change a protected word anyway are hidden (the popup says which word). When every suggestion did, the AI is asked once more, naming the word. Checks without the AI (LanguageTool) skip those words too.
+- Grammar tab, "Game words": switch each source on or off, edit "My words" (moved here from the LanguageTool settings, it was "Ignored words"), and try a message to see which words are kept. Right-click a change in Review changes to add your word to My words.
+- Everyday English words that are also names (Rose, Titan) only count as names when written with a capital mid-sentence; job short names that are words (WAR, ARM) only in capitals.
+- Voice typing (Smart tab, off by default). Hold Alt+V (change it in Keys) and speak; let go and what you said is typed where you are typing: the chat bar, a messenger window, another plugin's box or a game box. A small window shows it's listening, with a level meter. Speech-to-text by Groq (free tier), OpenAI, or your own Whisper server; choose the microphone and, if you like, the language. Game names are passed along to help the spelling. Silence isn't sent. "Check grammar right after" runs the check as soon as it's typed. Your voice is only recorded while you hold the key.
+- Friend memory (Smart tab, off by default). After a chat in tells goes quiet, your Reply model reads the new lines and keeps a short list about that friend: an exam on Friday, a job they're levelling, a house they're decorating. When they message you again, a "Remember:" line shows in their messenger window with Ask (puts a follow-up question in the message box, not sent), Done and Not now, and an optional reminder in the game chat that only you see. Reply drafts for that person can bring it up. The history browser shows what is remembered, with Done, Forget and "Learn from this chat now". Stored in friend-memory.json on your PC.
+
+# 0.46
+- Rebind keys. New "Keys" tab: click a shortcut, then press the new keys (Esc cancels). You can change "Check grammar" (Ctrl+G), "Draft a reply" (Ctrl+R) and "Use suggestion 1 to 5" (Ctrl+1 to 5), put each back to default, or turn it off (its button, or a click on a suggestion, still works).
+- The new keys work everywhere the old ones did: the chat bar, messenger windows, other plugins' text boxes and the game's own boxes. Suggestion chips, tooltips and hints show your keys.
+- The suggestion shortcuts now also work in the chat bar's popup while you type in the chat bar.
+- Modifiers must match exactly, so Ctrl+G and Ctrl+Shift+G can be different shortcuts.
+- Safety rules: a letter, number or symbol needs Ctrl or Alt with it, so a shortcut never types into your message. Ctrl+Alt with those isn't allowed (AltGr types characters like @ on AZERTY and many other layouts). Enter, Tab, Backspace, Delete, the arrows and Ctrl+A, C, V, X, Y, Z are kept for editing. Alt+F4 is refused. Two actions can't share a shortcut. F-keys and the like work on their own. Symbol keys are named as your keyboard layout shows them.
+- When putting text into another plugin's box, Grammar Chat now waits for Shift and Alt to be let go too (not just Ctrl), so a shortcut with Shift or Alt doesn't mix into the keys it presses for you.
+
+# 0.45
+- "Capitalize the first letter I type" now works in other plugins' boxes too (AetherLove, Aetherphone, any plugin), with "Text boxes in other plugins" on. When a message starts with a lowercase letter you just typed (after /tell Name and the like too), it becomes a capital. Backspace right after keeps the small letter for that message. Password and read-only boxes are left alone, and nothing touches the clipboard.
+
+# 0.44
+- Fixes "Some other application is using the clipboard. Try again later." when clicking a suggestion for AetherLove, Aetherphone or other plugins. That message comes from Dalamud when another program (often Windows clipboard history or a clipboard manager) holds the clipboard at the same instant, and each click used the clipboard about six times in a row.
+- Putting a suggestion into a plugin's box no longer uses the clipboard at all: a real Ctrl+A selects the text, then the suggestion is typed into the box through ImGui's own typing input.
+- Reading a box (Ctrl+G) still copies once, but Grammar Chat now uses the Windows clipboard directly: when it's busy, it quietly tries again a moment later instead of showing an error, and no marker is written to the clipboard first. If the copy itself was blocked, it tries once more. Your clipboard is put back a moment after.
+- Typing in the box after Ctrl+G (or while it's checking) closes the suggestions, since they no longer match your text.
+
+# 0.43
+- "Review changes" can be switched off: Grammar tab, "Show the Review changes button with suggestions" (on by default). Off hides the button in messenger windows, the game chat bar popup and the popup for other windows. Clicking a suggestion or pressing Ctrl+1 to 5 still takes it whole either way.
+
+# 0.42
+- Left-click a suggestion to put it straight into another plugin's box (AetherLove, Aetherphone, any plugin), like the tell windows. Clicking the popup takes the focus out of the box, so Grammar Chat gives it back to that same box, then selects all and pastes, and reads the box back to make sure it landed. "Use this" in Review changes works the same way. If the box can't be given its focus back (it closed, or you typed in another box since), the suggestion is copied instead and a note says so. Ctrl+1 to 5 still work.
+- Other AI services, not just OpenRouter. Connection tab, "AI service": OpenRouter, OpenAI, Anthropic (Claude), Google Gemini, DeepSeek, Groq, Mistral, xAI, models on your own PC (KoboldCpp, Ollama, LM Studio: no key, nothing leaves your PC), or Custom for any OpenAI-compatible address. Each service keeps its own key and models, so switching back and forth loses nothing. Picking a service the first time fills in an example model; check that service's model list for current names.
+- "Test the connection" sends one tiny request and shows whether the service, key and model work.
+- When a service refuses an option by name (newer OpenAI models want max_completion_tokens, some models only allow their own temperature), the request is fixed and sent again by itself. OpenRouter-only options (thinking level) are only sent to OpenRouter; elsewhere a thinking level is only sent when Thinking is on.
+- Clearer errors: a refused key, an unknown model or address, no credit, and services that only accept their own approved apps.
+- The usage counter still counts tokens for every service. Only OpenRouter reports the cost.
+
+# 0.41
+Grammar checks in any text box, not just the chat bar. The old "other plugins" support did not work and is gone; this is a new way of doing it.
+- Plugin text boxes (AetherLove, Aetherphone, any plugin): type in the box and press Ctrl+G. Once you let go of the keys, Grammar Chat presses Ctrl+A and Ctrl+C for you to read the box through the clipboard, then puts your clipboard back. Ctrl+1 to 5 put a suggestion in the same way (Ctrl+A, Ctrl+V), after checking the box still holds the same text. It does what you would do by hand, so it does not depend on how a plugin draws its box.
+- Built against how AetherLove and Aetherphone draw their boxes (their published source): both use ImGui's normal text box, and both wrap long text by putting line breaks you never typed into the box. Aetherphone adds a break after the space at each wrap; AetherLove swaps that space for a break. Those breaks are taken out before checking, so a wrapped message isn't treated as several lines. "Line breaks in plugin boxes" can be set to keep every break or turn them all into spaces instead.
+- After putting a suggestion in, the box is read back to make sure it landed. If the box refused it, or only took part of it (length limit), a note says so and the full text is left on your clipboard.
+- Clicking a suggestion in the popup copies it (clicking takes the focus out of the plugin's box). Click back into the box and press its Ctrl+number. "Use this" in Review changes makes your mix Ctrl+1.
+- Every plugin window is allowed by default. "Only windows named" and "Skip windows named" take comma-separated names. The old "Messenger" filter is cleared once.
+- The game's own text boxes: Ctrl+G also works in the game's boxes other than the chat bar, such as the party finder comment, mail and search info. They are read and written directly, so a click works there too. Line breaks are kept. Boxes with auto-translate phrases or item links are left alone. Putting a suggestion in takes the focus off the box; click it again to keep typing.
+- Text with several lines (a letter, a profile, a long message) is checked as one piece and keeps its line breaks, and Review changes shows line breaks too.
+- The popup sits beside the plugin window (or above a game box) so it doesn't cover what you type, and names the window. Password boxes can't be read.
+- Settings (Grammar tab, "Other text boxes") show the last box you typed in, so you can see whether a box is picked up.
+
+# 0.40
+New "Smart" tab. All three features are off until you turn them on, and none of them sends anything to chat for you.
+- Sounds like me. Replies (and, if you also tick it, grammar checks) learn how you write from your own messages in the chat logs: a few real examples plus habits such as short messages, lowercase starts, no full stops, slang you use. "See what is sent" shows the exact text. It needs your chat logs to be on, and those example messages go to the model with each request.
+- Game-aware replies. A reply can know your job and level, your world, where you are, whether you are in a duty, in combat, crafting, gathering, fishing or queueing, your party's jobs, and your local time, so it can say true things like "in a duty, back in 10". It is read from your game every couple of seconds and shown in "See what is sent". The model is told to use it only when it helps and never to invent more.
+- Ask your logs. In the history browser, "Ask the AI" answers a question like "what time did Aya say raid was?" from the open conversation or from every log. The answer points to the lines it used, and clicking one opens that day. When a log is too big to send whole, only the lines matching your question (with their neighbours) and the newest lines are sent, up to the limit you set in the Smart tab. Uses your Reply model.
+
+# 0.39
+- Search all logs. In the history browser, "Search all logs" finds a word or phrase in every conversation. You can limit it to one person (or a note) and to a range of dates (2026-12-20 style, either end can be empty). Results are newest first, up to 500. Click one to open that conversation on that day with the word searched for.
+- Notes on contacts. In the history browser, each contact has a note box ("raid lead, Tuesdays"). Notes show in the list, are found by "Search people or notes", and show above the messages in that person's messenger window. Right-click a messenger window and choose "Add a note to this contact" to jump to it. Notes live in the plugin's settings, never in the chat logs.
+- Review changes. When there are suggestions, "Review changes" (messenger windows, the game chat bar popup and the other-window popup) shows your text next to a suggestion word by word. Each change is a button: red keeps your own words, green takes the suggestion's. Click to switch each one, then "Use this", or use "Take all" and "Take none". With several suggestions, pick which one to compare. Clicking a suggestion or Ctrl+1 to 5 still takes it whole.
+
+# 0.38
+- You choose which prompt replies use, and it can be one of your Grammar styles. The "Reply prompt" drop-down (Replies tab, messenger windows, and the "how should I answer?" popups) lists your reply styles first and then your Grammar styles, shown as "Grammar: Casual" and so on.
+- A Grammar style is made to fit replies: it is kept word for word but presented as the writing style of the reply, with a note to ignore its "never answer the message" lines. Without that, the model would correct the message it was given instead of answering it. It is read each time a reply is drafted, so editing the style in the Grammar tab changes the replies too.
+- Replies tab: when a Grammar style is chosen you can see the exact prompt that will be used, and copy it into a new reply style to edit it freely.
+- /grammar replystyle <name> picks either kind; write "Grammar: name" to pick the Grammar one when both have the same name.
+- If you delete a Grammar style that replies were using, replies go back to your last reply style.
+
+# 0.37
+- Replies now have selectable styles, picked the same way as the grammar styles. Built in: Default, Casual, Polite, Short, Detailed, Funny, Roleplay and Direct. Pick one in the Replies tab, where you can also edit a style, save your own under a new name, reset it or delete it.
+- A "Reply:" drop-down sits next to the writing style in each messenger window, and a "Reply style" drop-down is in the "how should I answer?" popups (messenger and game chat bar), so you can switch right before drafting.
+- /grammar replystyle <name> switches the reply style from chat.
+- Your existing reply prompt is kept: it becomes a style called "My prompt" and stays selected.
+
+# 0.36
+- Fixed: the message box in messenger windows still scrolled sideways on one line. This Dalamud's ImGui has no word wrap option, so 0.35 quietly fell back to the single line. The box now wraps the text itself: a long message goes down onto new lines instead of sideways, the box rises to make room (up to 8 lines, or 40% of the window, then it scrolls), and it shrinks back as the text gets shorter or you send it.
+- How it works: the box shows your text with a line break in place of a space wherever it wraps. Nothing is added or removed, so the cursor, selection, Backspace and undo behave as normal, and autocorrect, the grammar check, sending and Up/Down recall still see one plain line.
+- Enter sends. Shift+Enter no longer adds a line break (it only ever became a space). A line break pasted in becomes a space.
+- A single word wider than the whole box (a long link, or text with no spaces) cannot wrap, so that line scrolls sideways.
+
+# 0.35
+- The message box in messenger windows now wraps long messages onto new lines and grows downward (up to 5 lines, then it scrolls), instead of scrolling sideways. Enter sends, Shift+Enter adds a line break (sent as a space). If this ImGui version has no word wrap, it keeps the old single line.
+
+# 0.34
+Performance and reliability
+- The game-focus check ran on every frame and created a Process object each time (autocorrect, hotkeys). It now compares against a stored process ID.
+- Chat log lines are saved by a background thread instead of on the game thread. The history browser and Delete wait for pending lines first, and unloading flushes them.
+- Channel lookup for every incoming chat message is a dictionary lookup, not a scan of all 24 channels.
+- Message times in messenger windows are cached instead of being parsed for every visible line on every frame.
+- Autocorrect keeps your ignored words as a set instead of splitting the text on every finished word.
+- Reading the chat bar no longer uses LINQ on every call.
+
+New in the messenger
+- Rewrite menu: shorter, friendlier, more polite, more casual, clearer, or translate to 11 languages (English, French, Arabic, Spanish, ...). Results show like grammar suggestions: click or Ctrl+1 to 5. Needs the AI.
+- Up and Down in the message box bring back what you sent before, including from earlier sessions.
+- Quick phrases: a Phrases menu in each window, edited in the Messenger tab.
+- A byte counter appears once a message is more than 60% of what fits in one chat message.

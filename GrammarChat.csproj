@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project Sdk="Dalamud.NET.Sdk/15.0.0">
+  <PropertyGroup>
+    <Version>0.47.0.0</Version>
+    <Author>you</Author>
+    <Name>Grammar Chat</Name>
+    <Punchline>Fix the grammar in your chat bar, and message people in instant-messenger windows.</Punchline>
+    <Description>Checks your text with an AI model or LanguageTool, drafts replies, and has an instant-messenger style window for tells and chat channels. Messages are only sent when you press Enter or Send in a messenger window.</Description>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="words.txt" LogicalName="words.txt" />
+  </ItemGroup>
+</Project>
