@@ -1,15 +1,12 @@
-"""Puts a finished build into the public download repo: python3 tools/package.py PATH-TO-GrammarChat-Release
-
-Writes latest.zip (the plugin), repo.json (what Dalamud reads) and icon.png there. No source code goes in.
-Run after: dotnet build GrammarChat.csproj -c Release -p:Author=Diasoxixx
-"""
-import json, re, sys, time, zipfile
+"""Makes dist/latest.zip (the plugin) and dist/repo.json (what Dalamud reads). Run by the GitHub workflow after a build."""
+import json, os, re, time, zipfile
 from pathlib import Path
 
-repo = "Diasoxixx/GrammarChat-Release"
-raw = f"https://raw.githubusercontent.com/{repo}/main"
+repo = os.environ["GITHUB_REPOSITORY"]
+branch = os.environ.get("GITHUB_REF_NAME", "main")
 out = Path("bin/Release")
-dist = Path(sys.argv[1])
+dist = Path("dist")
+dist.mkdir(exist_ok=True)
 
 manifest = json.loads((out / "GrammarChat.json").read_text(encoding="utf-8-sig"))
 version = manifest["AssemblyVersion"]
@@ -23,10 +20,10 @@ with zipfile.ZipFile(dist / "latest.zip", "w", zipfile.ZIP_DEFLATED) as z:
 entry = re.split(r"^# ", Path("CHANGELOG.md").read_text(encoding="utf-8"), flags=re.M)[1]
 notes = entry.split("\n", 1)[1].strip()
 
-link = f"{raw}/latest.zip"
+link = f"https://github.com/{repo}/releases/download/v{version}/latest.zip"
 manifest.update({
     "RepoUrl": f"https://github.com/{repo}",
-    "IconUrl": f"{raw}/icon.png",
+    "IconUrl": f"https://raw.githubusercontent.com/{repo}/{branch}/images/icon.png",
     "Changelog": notes,
     "DownloadLinkInstall": link,
     "DownloadLinkUpdate": link,
@@ -37,5 +34,6 @@ manifest.update({
     "IsTestingExclusive": False,
 })
 (dist / "repo.json").write_text(json.dumps([manifest], indent=2), encoding="utf-8")
-(dist / "icon.png").write_bytes(Path("images/icon.png").read_bytes())
+(dist / "version.txt").write_text(version)
+(dist / "notes.md").write_text(notes, encoding="utf-8")
 print("Packaged", version)

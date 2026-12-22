@@ -1,3 +1,6 @@
+# 0.47.1
+- Updates now come from one place: github.com/Diasoxixx/GrammarChat. Nothing else changed in the plugin.
+
 # 0.47
 - Game words stay as you wrote them. Grammar checks now know they are FFXIV chat. Game slang and short forms (mit, LB3, o7, MSQ, ilvl, glam, job names...), the game's own names (places, duties, jobs, peoples, NPCs, enemies, items, mounts, minions), the names of people you chat with, your party and yourself, and your own words are found in each message, and the AI is told to keep exactly those. Fixing their capital letters is still allowed, and so is a plural.
 - Suggestions that change a protected word anyway are hidden (the popup says which word). When every suggestion did, the AI is asked once more, naming the word. Checks without the AI (LanguageTool) skip those words too.
