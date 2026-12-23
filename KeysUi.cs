@@ -123,7 +123,7 @@ public sealed partial class Plugin
                    "other plugins' text boxes and the game's own boxes.");
 
         if (capturing != null) captureSeenFrame = ImGui.GetFrameCount();
-        var labelWidth = ImGui.CalcTextSize("Use suggestion 5").X + 24f;
+        var labelWidth = Hotkeys.All.Max(a => ImGui.CalcTextSize(Hotkeys.Name(a)).X) + 28f;
         var buttonWidth = Math.Max(180f, ImGui.CalcTextSize("Press the new keys...").X + 24f);
         foreach (var action in Hotkeys.All)
         {
@@ -142,12 +142,12 @@ public sealed partial class Plugin
             }
 
             if (choosing) ImGui.PopStyleColor();
-            if (ImGui.IsItemHovered()) ImGui.SetTooltip(choosing ? "Press a key combination, or Esc to cancel" : "Click, then press the new keys");
+            if (ImGui.IsItemHovered()) Theme.Tip(choosing ? "Press a key combination, or Esc to cancel" : "Click, then press the new keys");
 
             ImGui.SameLine();
             var isDefault = key.SameAs(Hotkeys.Default(action));
             ImGui.BeginDisabled(isDefault);
-            if (ImGui.SmallButton($"Default##def{action}"))
+            if (Theme.Quiet($"Default##def{action}"))
             {
                 var fallback = Hotkeys.Default(action);
                 if (Hotkeys.Problem(config.Hotkeys, action, fallback) is { } problem)
@@ -166,7 +166,7 @@ public sealed partial class Plugin
             ImGui.EndDisabled();
             ImGui.SameLine();
             ImGui.BeginDisabled(key.IsOff());
-            if (ImGui.SmallButton($"Off##off{action}"))
+            if (Theme.Quiet($"Off##off{action}"))
             {
                 config.Hotkeys.Set(action, new Hotkey());
                 keysMessage = "";

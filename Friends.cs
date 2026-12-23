@@ -183,21 +183,21 @@ public sealed partial class Plugin
         ImGui.SameLine();
         ImGui.TextUnformatted(Short(fact.Fact));
         if (ImGui.IsItemHovered())
-            ImGui.SetTooltip($"{fact.Fact}\nYou could ask: \"{fact.Ask}\"" + (nudges.Count > 1 ? $"\n({nudges.Count - 1} more after this one)" : ""));
+            Theme.Tip($"{fact.Fact}\nYou could ask: \"{fact.Ask}\"" + (nudges.Count > 1 ? $"\n({nudges.Count - 1} more after this one)" : ""));
 
         ImGui.SameLine();
-        if (ImGui.SmallButton($"Ask##fask{convo.Key}"))
+        if (Theme.Quiet($"Ask##fask{convo.Key}"))
         {
             SetMessengerText(convo, convo.Input.Length == 0 ? fact.Ask : convo.Input.TrimEnd() + " " + fact.Ask);
             MarkFriendDone(convo.Key, fact);
         }
 
-        if (ImGui.IsItemHovered()) ImGui.SetTooltip($"Put \"{fact.Ask}\" in the message box (not sent)");
+        if (ImGui.IsItemHovered()) Theme.Tip($"Put \"{fact.Ask}\" in the message box (not sent)");
         ImGui.SameLine();
-        if (ImGui.SmallButton($"Done##fdone{convo.Key}")) MarkFriendDone(convo.Key, fact);
-        if (ImGui.IsItemHovered()) ImGui.SetTooltip("Already followed up: don't remind me again");
+        if (Theme.Quiet($"Done##fdone{convo.Key}")) MarkFriendDone(convo.Key, fact);
+        if (ImGui.IsItemHovered()) Theme.Tip("Already followed up: don't remind me again");
         ImGui.SameLine();
-        if (ImGui.SmallButton($"Not now##fsnooze{convo.Key}")) friendSnoozed.Add(FactId(convo.Key, fact));
+        if (Theme.Quiet($"Not now##fsnooze{convo.Key}")) friendSnoozed.Add(FactId(convo.Key, fact));
     }
 
     /// <summary>"What I remember" in the history browser, for the open contact.</summary>
@@ -209,29 +209,36 @@ public sealed partial class Plugin
 
         ImGui.Spacing();
         ImGui.PushStyleColor(ImGuiCol.Text, Theme.Cyan);
+        ImGui.AlignTextToFramePadding();
         ImGui.TextUnformatted("What I remember");
         ImGui.PopStyleColor();
         ImGui.SameLine();
         ImGui.BeginDisabled(friendLearning || !config.FriendMemory || !Ai.Ready(config));
-        if (ImGui.SmallButton(friendLearning ? "Reading...##flearn" : "Learn from this chat now##flearn")) LearnFriend(key, true);
+        if (Theme.Quiet(friendLearning ? "Reading...##flearn" : "Learn from this chat now##flearn")) LearnFriend(key, true);
         ImGui.EndDisabled();
-        if (ImGui.IsItemHovered()) ImGui.SetTooltip("Have the AI read the newest part of this chat and update what is remembered");
+        if (ImGui.IsItemHovered()) Theme.Tip("Have the AI read the newest part of this chat and update what is remembered");
 
         var facts = entry?.Facts.ToList() ?? [];
         if (facts.Count == 0) Theme.Hint("Nothing yet. It learns after a chat goes quiet, or when you press the button.");
+        // A long list scrolls in its own space, so the conversation below keeps its room.
+        var row = ImGui.GetFrameHeight() + ImGui.GetStyle().ItemSpacing.Y;
+        if (facts.Count > 0 && ImGui.BeginChild("##facts", new Vector2(0, row * Math.Min(3, facts.Count) - ImGui.GetStyle().ItemSpacing.Y), false))
         foreach (var fact in facts)
         {
+            ImGui.AlignTextToFramePadding();
             ImGui.PushStyleColor(ImGuiCol.Text, fact.Done ? Theme.Dim : Theme.Bright);
-            ImGui.TextUnformatted($"- {Short(fact.Fact)}" + (fact.Due.Length > 0 ? $"  ({fact.Due})" : ""));
+            var buttons = ImGui.CalcTextSize("DoneForget").X + ImGui.GetStyle().FramePadding.X * 4 + ImGui.GetStyle().ItemSpacing.X * 2;
+            ImGui.TextUnformatted(Fitted($"- {fact.Fact}" + (fact.Due.Length > 0 ? $"  ({fact.Due})" : ""), ImGui.GetContentRegionAvail().X - buttons));
             ImGui.PopStyleColor();
             if (ImGui.IsItemHovered())
-                ImGui.SetTooltip(fact.Fact + (fact.Ask.Length > 0 ? $"\nYou could ask: \"{fact.Ask}\"" : "") + $"\nNoted {fact.Noted}" + (fact.Done ? ", followed up" : ""));
+                Theme.Tip(fact.Fact + (fact.Ask.Length > 0 ? $"\nYou could ask: \"{fact.Ask}\"" : "") + $"\nNoted {fact.Noted}" + (fact.Done ? ", followed up" : ""));
             ImGui.SameLine();
-            if (!fact.Done && ImGui.SmallButton($"Done##fd{fact.GetHashCode()}")) MarkFriendDone(key, fact);
+            if (!fact.Done && Theme.Quiet($"Done##fd{fact.GetHashCode()}")) MarkFriendDone(key, fact);
             if (!fact.Done) ImGui.SameLine();
-            if (ImGui.SmallButton($"Forget##ff{fact.GetHashCode()}")) ForgetFriendFact(key, fact);
+            if (Theme.Quiet($"Forget##ff{fact.GetHashCode()}")) ForgetFriendFact(key, fact);
         }
 
+        if (facts.Count > 0) ImGui.EndChild();
         if (friendStatus.Length > 0) Theme.Hint(friendStatus);
     }
 
@@ -248,14 +255,14 @@ public sealed partial class Plugin
         var chat = config.FriendNudgeInChat;
         if (ImGui.Checkbox("Also remind me in the game chat when they write (only you see it)", ref chat)) { config.FriendNudgeInChat = chat; changed = true; }
         var minutes = config.FriendQuietMinutes;
-        if (ImGui.SliderInt("Minutes of quiet before it learns", ref minutes, 3, 60)) { config.FriendQuietMinutes = Math.Clamp(minutes, 3, 60); changed = true; }
+        if (ImGui.SliderInt("Quiet minutes first", ref minutes, 3, 60)) { config.FriendQuietMinutes = Math.Clamp(minutes, 3, 60); changed = true; }
         int count;
         lock (friendGate) count = friends.Count(f => f.Value.Facts.Count > 0);
         Theme.Hint($"Remembering things about {count} friend{(count == 1 ? "" : "s")}. See and edit them in the history browser." +
                    (friendStatus.Length > 0 ? $" {friendStatus}" : ""));
         ImGui.EndDisabled();
 
-        if (ImGui.SmallButton(friendForgetArmed ? "Click again to forget everything##fforget" : "Forget everything##fforget"))
+        if (Theme.Quiet(friendForgetArmed ? "Click again to forget everything##fforget" : "Forget everything##fforget"))
         {
             if (friendForgetArmed)
             {

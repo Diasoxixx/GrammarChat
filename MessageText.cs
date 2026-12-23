@@ -109,6 +109,10 @@ public sealed partial class Plugin
         return result;
     }
 
+    /// <summary>The text with line breaks where it would pass the width.</summary>
+    internal static string WrappedText(string text, float width) =>
+        ImGui.CalcTextSize(text).X <= width ? text : string.Join('\n', WrapText(text, width, width).Select(l => text.Substring(l.Start, l.Length)));
+
     private static void WrapParagraph(string text, int start, int end, List<TextLine> lines, float firstWidth, float width)
     {
         var s = start;
@@ -410,7 +414,7 @@ public sealed partial class Plugin
             if (mouse.X <= textEnd + 1f) hoverLink = LinkAt(text, links, CharAt(text, under, mouse.X - originUnder, true));
         }
 
-        if (hoverLink != null && !s.Dragging) ImGui.SetTooltip($"{hoverLink}\nClick to open");
+        if (hoverLink != null && !s.Dragging) Theme.Tip($"{hoverLink}\nClick to open");
         if (over && ImGui.IsMouseClicked(ImGuiMouseButton.Right)) s.ContextLink = hoverLink;
 
         if (over && ImGui.IsMouseClicked(ImGuiMouseButton.Left))

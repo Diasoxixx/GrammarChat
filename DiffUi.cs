@@ -107,7 +107,7 @@ public sealed partial class Plugin
             }
             if (ImGui.IsItemHovered())
             {
-                ImGui.SetTooltip(taken
+                Theme.Tip(taken
                     ? $"Taken. Click to keep your own words instead.\nYours: {(oldText.Length == 0 ? "(nothing)" : oldText)}\nRight-click: always keep your words."
                     : $"Click to take this change.\nSuggested: {(newText.Length == 0 ? "(remove it)" : newText)}\nRight-click: always keep your words.");
             }
@@ -116,19 +116,20 @@ public sealed partial class Plugin
             change++;
         }
 
-        ImGui.NewLine();
-        if (ImGui.SmallButton($"Take all##all{id}")) review.SetAll(true);
+        ImGui.Spacing();
+        if (Theme.Quiet($"Take all##all{id}")) review.SetAll(true);
         ImGui.SameLine();
-        if (ImGui.SmallButton($"Take none##none{id}")) review.SetAll(false);
+        if (Theme.Quiet($"Take none##none{id}")) review.SetAll(false);
         ImGui.SameLine();
         ImGui.PushStyleColor(ImGuiCol.Text, Theme.Dim);
-        ImGui.TextUnformatted($"{review.TakenCount} of {review.Count} changes taken");
+        ImGui.AlignTextToFramePadding();
+        ImGui.TextUnformatted($"{review.TakenCount} of {review.Count} taken");
         ImGui.PopStyleColor();
 
         string? result = null;
         ImGui.SameLine();
         if (Theme.PrimaryButton($"Use this##use{id}")) result = review.Result;
-        if (ImGui.IsItemHovered()) ImGui.SetTooltip(review.Result);
+        if (ImGui.IsItemHovered()) Theme.Tip(review.Result);
         return result;
     }
 
@@ -138,12 +139,13 @@ public sealed partial class Plugin
         if (count < 2) return 0;
         selected = Math.Clamp(selected, 0, count - 1);
         ImGui.PushStyleColor(ImGuiCol.Text, Theme.Dim);
+        ImGui.AlignTextToFramePadding();
         ImGui.TextUnformatted("Compare with");
         ImGui.PopStyleColor();
         for (var i = 0; i < count; i++)
         {
             ImGui.SameLine();
-            if (ImGui.SmallButton($"{(selected == i ? $"[{i + 1}]" : $"{i + 1}")}##{id}pick{i}")) selected = i;
+            if (Theme.Quiet($"{i + 1}##{id}pick{i}", selected == i)) selected = i;
         }
 
         return selected;

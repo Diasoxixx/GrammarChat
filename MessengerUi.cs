@@ -185,7 +185,7 @@ public sealed partial class Plugin
             ImGui.PushStyleColor(ImGuiCol.Text, Theme.Dim);
             ImGui.TextUnformatted(Short(note));
             ImGui.PopStyleColor();
-            if (ImGui.IsItemHovered()) ImGui.SetTooltip(note);
+            if (ImGui.IsItemHovered()) Theme.Tip(note);
         }
 
         DrawFriendNudge(convo);
@@ -458,7 +458,7 @@ public sealed partial class Plugin
     /// One button of the row under the message box: an icon and a word, as tall as the menus below it. Without room for
     /// the words, only the icon shows. While busy, the icon is a turning circle, so the row never changes width.
     /// </summary>
-    private bool ToolButton(string id, FontAwesomeIcon icon, string label, string tooltip, bool wide, bool busy = false, bool main = false)
+    private bool ToolButton(string id, FontAwesomeIcon icon, string label, string tooltip, bool wide, bool busy = false, bool main = false, bool themed = false)
     {
         var style = ImGui.GetStyle();
         var glyph = icon.ToIconString();
@@ -471,11 +471,11 @@ public sealed partial class Plugin
         var clicked = ImGui.InvisibleButton(id, size);
         var hovered = ImGui.IsItemHovered();
         var held = ImGui.IsItemActive();
-        if (hovered) ImGui.SetTooltip(tooltip);
+        if (hovered) Theme.Tip(tooltip);
 
         // The game-style window keeps its own colors; the themed one uses a quiet fill that lights up under the mouse.
         uint fill, edge, text, mark;
-        if (config.Messenger.XimStyle)
+        if (config.Messenger.XimStyle && !themed)
         {
             fill = ImGui.GetColorU32(held ? ImGuiCol.ButtonActive : hovered ? ImGuiCol.ButtonHovered : ImGuiCol.Button);
             edge = ImGui.GetColorU32(ImGuiCol.Border);
@@ -607,17 +607,17 @@ public sealed partial class Plugin
             ImGui.EndCombo();
         }
 
-        if (ImGui.IsItemHovered()) ImGui.SetTooltip("Writing style (grammar fixes and rewrites)");
+        if (ImGui.IsItemHovered()) Theme.Tip("Writing style (grammar fixes and rewrites)");
 
         ImGui.SameLine(0f, between);
         ReplyStyleCombo("##replystyle", "Reply: ", MathF.Floor(menus * 0.5f));
-        if (ImGui.IsItemHovered()) ImGui.SetTooltip("The prompt drafted replies use: a reply style, or one of your Grammar styles");
+        if (ImGui.IsItemHovered()) Theme.Tip("The prompt drafted replies use: a reply style, or one of your Grammar styles");
 
         if (count.Length > 0)
         {
             ImGui.SameLine(0f, between);
             Colored(used >= limit ? Theme.Magenta : Theme.Dim, count);
-            if (ImGui.IsItemHovered()) ImGui.SetTooltip("Bytes used of what fits in one chat message");
+            if (ImGui.IsItemHovered()) Theme.Tip("Bytes used of what fits in one chat message");
         }
     }
 
@@ -853,7 +853,7 @@ public sealed partial class Plugin
                 if (ImGui.IsMouseHoveringRect(min, max))
                 {
                     ImGui.GetWindowDrawList().AddRectFilled(min, max, Theme.U(Theme.A(Theme.Cyan, 0.10f)));
-                    if (!ImGui.IsMouseDown(ImGuiMouseButton.Left) || !textSel.Dragging) ImGui.SetTooltip("Click to see this message in the whole conversation");
+                    if (!ImGui.IsMouseDown(ImGuiMouseButton.Left) || !textSel.Dragging) Theme.Tip("Click to see this message in the whole conversation");
                 }
             }
 
@@ -911,13 +911,13 @@ public sealed partial class Plugin
             if (clock.Length > 0)
             {
                 Colored(p.Generic, clock + " ");
-                if (ImGui.IsItemHovered()) ImGui.SetTooltip(FullTime(entry.Time, settings));
+                if (ImGui.IsItemHovered()) Theme.Tip(FullTime(entry.Time, settings));
                 ImGui.SameLine(0f, 0f);
             }
 
             Colored(textColor, "["); ImGui.SameLine(0f, 0f);
             Colored(nameColor, name);
-            if (ImGui.IsItemHovered() && !entry.Mine) ImGui.SetTooltip(entry.Speaker);
+            if (ImGui.IsItemHovered() && !entry.Mine) Theme.Tip(entry.Speaker);
             ImGui.SameLine(0f, 0f);
             Colored(textColor, "] "); ImGui.SameLine(0f, 0f);
             DrawBody(convo, index, entry, textColor, true, rowLeft, rowWidth, ImGui.GetCursorScreenPos().X, rowTop);
@@ -930,7 +930,7 @@ public sealed partial class Plugin
         {
             ImGui.SameLine();
             Colored(p.Generic, clock);
-            if (ImGui.IsItemHovered()) ImGui.SetTooltip(FullTime(entry.Time, settings));
+            if (ImGui.IsItemHovered()) Theme.Tip(FullTime(entry.Time, settings));
         }
 
         ImGui.Indent();
@@ -1067,13 +1067,16 @@ public sealed partial class Plugin
         if (recent.Length > 0)
         {
             Heading("Recent");
+            var used = 0f;
             foreach (var player in recent)
             {
+                // As many on a row as fit.
+                var chip = ImGui.CalcTextSize(player).X + ImGui.GetStyle().FramePadding.X * 2;
+                if (used > 0f && used + chip <= ImGui.GetContentRegionAvail().X) ImGui.SameLine();
+                else used = 0f;
                 if (Theme.Chip($"{player}##recent")) OpenConversation(player);
-                ImGui.SameLine();
+                used += chip + ImGui.GetStyle().ItemSpacing.X;
             }
-
-            ImGui.NewLine();
         }
 
         if (conversationOrder.Count > 0)
@@ -1081,9 +1084,10 @@ public sealed partial class Plugin
             Heading("This session");
             foreach (var convo in conversationOrder.ToArray())
             {
+                ImGui.AlignTextToFramePadding();
                 ImGui.TextUnformatted(convo.Title + (convo.Unread > 0 ? $"  ({convo.Unread} unread)" : ""));
                 ImGui.SameLine();
-                if (ImGui.SmallButton((convo.Open ? "Close" : "Open") + $"##toggle{convo.Key}"))
+                if (Theme.Quiet((convo.Open ? "Close" : "Open") + $"##toggle{convo.Key}"))
                 {
                     if (convo.Open) CloseConversation(convo);
                     else OpenConversation(convo.Key);
@@ -1102,7 +1106,7 @@ public sealed partial class Plugin
         if (ImGui.Checkbox("Hide tells in the game chat while their window is open", ref hide)) { settings.HideNativeTells = hide; changed = true; }
         var keepLogs = settings.KeepLogs;
         if (ImGui.Checkbox("Keep my conversation history and show it again next time", ref keepLogs)) { settings.KeepLogs = keepLogs; changed = true; }
-        Theme.Hint("Messages are saved as logs, one per person or channel, and loaded into the window when it opens. They are the same logs as in the Logs tab.");
+        Theme.Hint("Messages are saved as logs, one per person or channel, and loaded into the window when it opens. They are the same logs as in the Chat logs tab.");
         var remember = settings.RememberOpen;
         if (ImGui.Checkbox("Reopen my conversations when the game starts", ref remember)) { settings.RememberOpen = remember; changed = true; }
         var flash = settings.FlashOnUnread;
@@ -1112,7 +1116,7 @@ public sealed partial class Plugin
         if (settings.Sound > 0)
         {
             ImGui.SameLine();
-            if (ImGui.SmallButton("Test")) Framework.RunOnFrameworkThread(() => FFXIVClientStructs.FFXIV.Client.UI.UIGlobals.PlayChatSoundEffect((uint)settings.Sound));
+            if (Theme.Quiet("Test")) Framework.RunOnFrameworkThread(() => FFXIVClientStructs.FFXIV.Client.UI.UIGlobals.PlayChatSoundEffect((uint)settings.Sound));
         }
 
         Heading("Quick phrases");
@@ -1220,7 +1224,7 @@ public sealed partial class Plugin
         if (hex.Length > 0)
         {
             ImGui.SameLine();
-            if (ImGui.SmallButton($"Use theme##{label}")) { set(""); changed = true; }
+            if (Theme.Quiet($"Use theme##{label}")) { set(""); changed = true; }
         }
 
         return changed;

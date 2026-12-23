@@ -1,3 +1,14 @@
+# 0.49.0
+Every window went through a visual check, and the ones that wasted or lost space were rebuilt.
+- History browser: people, Search and Ask AI are now on the left, and the conversation always has the whole right side. Before, an open search left no room for the conversation, so jumping to a message happened out of sight.
+- Search results show the person, the time and two lines of the message. Clicking one, or a line the AI used, jumps to that exact message and highlights it.
+- The people list shows when you last talked, your note or the number of messages; point at someone for the rest. Sort by last talked, first talked, name or most messages.
+- Settings have a menu on the left with full names instead of tabs that were cut off ("Gra...", "Conn..."). Each page remembers how far you scrolled.
+- The suggestion popups (chat bar, other plugins and game boxes) show whole suggestions on as many lines as they need, and never leave the screen.
+- The small squashed buttons everywhere are replaced with ones that match the boxes next to them.
+- Long hover tips wrap. Labels that ran off the edge are shorter, and recent people wrap onto more rows.
+- What is remembered about a friend scrolls in its own space in the history browser.
+
 # 0.48.4
 - The plugin's icon stays in Dalamud's plugin list after installing.
 

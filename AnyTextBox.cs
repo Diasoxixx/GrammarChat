@@ -621,6 +621,7 @@ public sealed partial class Plugin
                                                 ImGuiWindowFlags.NoMove | ImGuiWindowFlags.NoSavedSettings |
                                                 ImGuiWindowFlags.NoFocusOnAppearing | ImGuiWindowFlags.NoNav;
 
+    private float externalPopupHeight;
     private bool externalReviewOpen;
     private int externalReviewIndex;
     private DiffReview? externalReview;
@@ -634,6 +635,7 @@ public sealed partial class Plugin
         }
 
         var (pos, pivot) = PopupPlace(popup.Kind, popup.Pos, popup.Size);
+        pos.Y = Math.Max(pos.Y, externalPopupHeight + 4f); // Its bottom sits there, so a tall one must not leave the top of the screen.
         ImGui.SetNextWindowPos(pos, ImGuiCond.Always, pivot);
         ImGui.SetNextWindowSizeConstraints(new Vector2(220, 0), new Vector2(520, float.MaxValue));
         using var theme = Theme.Push();
@@ -654,18 +656,17 @@ public sealed partial class Plugin
             for (var i = 0; i < popup.Options.Count; i++)
             {
                 var option = popup.Options[i];
-                if (Theme.Chip($"{PickPrefix(i)}{Short(option.Replace('\n', ' '))}##ext{i}"))
+                if (WrappedChip($"##ext{i}", PickPrefix(i) + option, 480f))
                 {
                     if (popup.Kind == BoxKind.Game) UseOption(popup, option, 0);
                     else InsertByClick(popup, option);
                 }
 
-                if (ImGui.IsItemHovered()) ImGui.SetTooltip(option);
             }
 
             if (popup.Options.Count > 0 && config.ReviewChanges)
             {
-                if (ImGui.SmallButton(externalReviewOpen ? "Hide changes##extHide" : "Review changes##extShow"))
+                if (Theme.Quiet(externalReviewOpen ? "Hide changes##extHide" : "Review changes##extShow", externalReviewOpen))
                 {
                     externalReviewOpen = !externalReviewOpen;
                     externalReview = null;
@@ -676,7 +677,7 @@ public sealed partial class Plugin
                     externalReviewIndex = DrawReviewPicker(externalReviewIndex, popup.Options.Count, "ext");
                     var body = popup.Original[Math.Min(popup.Prefix.Length, popup.Original.Length)..];
                     var review = ReviewFor(ref externalReview, body, popup.Options[Math.Clamp(externalReviewIndex, 0, popup.Options.Count - 1)]);
-                    if (DrawDiff(review, "ext", 460f) is { } merged)
+                    if (DrawDiff(review, "ext", 480f) is { } merged)
                     {
                         externalReviewOpen = false;
                         externalReview = null;
@@ -686,6 +687,7 @@ public sealed partial class Plugin
                 }
             }
 
+            externalPopupHeight = ImGui.GetWindowSize().Y;
             if (popup.Kind == BoxKind.Game && popup.Options.Count > 0) Theme.Hint("It takes the focus off the box; click the box again to keep typing.");
             Theme.InnerGlow(true, 8f);
         }

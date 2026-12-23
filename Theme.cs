@@ -346,6 +346,21 @@ internal static class Theme
         return clicked;
     }
 
+    /// <summary>A tooltip that wraps, so long text never runs off the screen.</summary>
+    public static void Tip(string text) => ImGui.SetTooltip(Plugin.WrappedText(text, 420f));
+
+    /// <summary>A lesser action: a thin outline and a faint fill, as tall as the boxes next to it.</summary>
+    public static bool Quiet(string label, bool on = false, Vector2 size = default)
+    {
+        ImGui.PushStyleColor(ImGuiCol.Button, A(Violet, on ? 0.50f : 0.14f));
+        ImGui.PushStyleColor(ImGuiCol.ButtonHovered, A(Violet, on ? 0.60f : 0.42f));
+        ImGui.PushStyleColor(ImGuiCol.ButtonActive, A(Violet, 0.70f));
+        ImGui.PushStyleColor(ImGuiCol.Border, on ? A(Cyan, 0.70f) : A(Violet, 0.45f));
+        var clicked = ImGui.Button(label, size);
+        ImGui.PopStyleColor(4);
+        return clicked;
+    }
+
     /// <summary>A destructive action: magenta.</summary>
     public static bool DangerButton(string label)
     {

@@ -182,7 +182,7 @@ public sealed partial class Plugin
         Theme.Hint(voiceLoading ? "Reading your logs..." : voiceEverLoaded
             ? $"Learned from {voiceMine.Count:N0} of your messages. Needs the chat logs to be on."
             : "Turn it on to learn from your logs.");
-        if (ImGui.SmallButton("Learn again now##voice")) RefreshVoice();
+        if (Theme.Quiet("Learn again now##voice")) RefreshVoice();
         if (ImGui.CollapsingHeader("See what is sent for replies##voice"))
         {
             var shown = VoiceText(false);
@@ -219,7 +219,7 @@ public sealed partial class Plugin
         Theme.Hint("In the history browser, \"Ask the AI\" answers a question from one person's log or from every log, and shows the lines it used. " +
                    "It sends the matching messages with your question, only when you press Ask.");
         var maxChars = config.AskMaxChars;
-        if (ImGui.SliderInt("Most text sent with a question", ref maxChars, 5000, 120000)) { config.AskMaxChars = Math.Clamp(maxChars, 5000, 120000); changed = true; }
+        if (ImGui.SliderInt("Most text to send", ref maxChars, 5000, 120000)) { config.AskMaxChars = Math.Clamp(maxChars, 5000, 120000); changed = true; }
         Theme.Hint($"About {config.AskMaxChars / 4:N0} tokens at most. Longer logs are cut down to the lines that match your question, plus the newest ones.");
         if (Theme.Chip("Open the history browser##smart")) OpenHistory();
         return changed;
@@ -227,7 +227,6 @@ public sealed partial class Plugin
 
     // ---- Ask your logs (history browser) ---------------------------------------------------------------------
 
-    private bool askOpen;
     private string askQuestion = "";
     private bool askEveryone;
     private volatile bool askRunning;
@@ -288,57 +287,37 @@ public sealed partial class Plugin
 
     private void DrawAskPanel()
     {
-        var settings = config.Messenger;
         if (historyKey == null) askEveryone = true;
 
         var submit = false;
-        ImGui.SetNextItemWidth(Math.Max(200f, ImGui.GetContentRegionAvail().X - 330f));
-        submit |= ImGui.InputTextWithHint("##askQuestion", "Ask a question, e.g. what time did Aya say raid was?", ref askQuestion, 300, ImGuiInputTextFlags.EnterReturnsTrue);
+        ImGui.SetNextItemWidth(-1);
+        submit |= ImGui.InputTextWithHint("##askQuestion", "e.g. what time did Aya say raid was?", ref askQuestion, 300, ImGuiInputTextFlags.EnterReturnsTrue);
+        if (Theme.PrimaryButton(askRunning ? "Asking...##askGo" : "Ask##askGo")) submit = true;
         ImGui.SameLine();
         ImGui.BeginDisabled(historyKey == null);
         var everyone = askEveryone;
-        if (ImGui.Checkbox("Every conversation##askAll", ref everyone)) askEveryone = everyone;
+        if (ImGui.Checkbox("All conversations##askAll", ref everyone)) askEveryone = everyone;
         ImGui.EndDisabled();
-        if (ImGui.IsItemHovered()) ImGui.SetTooltip("Off: only the conversation open below. On: all your logs.");
-        ImGui.SameLine();
-        if (ImGui.SmallButton(askRunning ? "Asking...##askGo" : "Ask##askGo")) submit = true;
+        if (ImGui.IsItemHovered()) Theme.Tip("Off: only the conversation open on the right. On: all your logs.");
         if (submit && !askRunning) RunAsk();
 
-        if (askStatus.Length > 0) Theme.Hint(askStatus);
+        Theme.Hint(askStatus.Length > 0 ? askStatus : "The AI answers from your chat logs and shows the lines it used. The matching messages are sent to it when you press Ask.");
         if (askAnswer.Length == 0) return;
 
-        var height = Math.Clamp(askCited.Count * (ImGui.GetTextLineHeight() + 6f) + 90f, 110f, Math.Max(150f, ImGui.GetContentRegionAvail().Y * 0.45f));
-        if (!ImGui.BeginChild("##askAnswer", new Vector2(0, height), true))
+        if (ImGui.BeginChild("##askAnswer", Vector2.Zero, false))
         {
-            ImGui.EndChild();
-            return;
-        }
-
-        ImGui.TextWrapped(askAnswer);
-        if (askCited.Count > 0)
-        {
-            ImGui.Spacing();
-            ImGui.PushStyleColor(ImGuiCol.Text, Theme.Dim);
-            ImGui.TextUnformatted("Lines it used (click to open that day)");
-            ImGui.PopStyleColor();
-            for (var i = 0; i < askCited.Count; i++)
+            ImGui.TextWrapped(askAnswer);
+            if (askCited.Count > 0)
             {
-                var cited = askCited[i];
-                var who = cited.Entry.Mine ? MyDisplayName(settings) : cited.Entry.Speaker;
-                var text = cited.Entry.Text.Length <= 100 ? cited.Entry.Text : cited.Entry.Text[..97] + "...";
-                var line = $"#{cited.Number}  {DateOf(cited.Entry.Time)} {Clock(cited.Entry.Time, settings)}   {ContactLabel(cited.Player)}   {who}: {text}";
-                if (ImGui.Selectable($"{line}##cite{i}")) OpenCited(cited);
+                ImGui.Spacing();
+                Theme.Hint("Lines it used (click to jump there):");
+                for (var i = 0; i < askCited.Count; i++)
+                {
+                    if (MessageRow(i, askCited[i].Player, askCited[i].Entry, $"#{askCited[i].Number}  ")) OpenHit(new SearchHit(askCited[i].Player, askCited[i].Entry));
+                }
             }
         }
 
         ImGui.EndChild();
-    }
-
-    private void OpenCited(AskLine cited)
-    {
-        SelectContact(cited.Player);
-        var day = DateOf(cited.Entry.Time);
-        if (viewerDays.Any(d => d.Date == day)) viewerDay = day;
-        ApplyViewerFilter();
     }
 }

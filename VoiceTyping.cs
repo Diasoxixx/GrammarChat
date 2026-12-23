@@ -289,7 +289,7 @@ public sealed partial class Plugin
         var device = Math.Clamp(config.VoiceDevice + 1, 0, mics.Length - 1);
         if (ImGui.Combo("Microphone", ref device, mics, mics.Length)) { config.VoiceDevice = device - 1; changed = true; }
         ImGui.SameLine();
-        if (ImGui.SmallButton("Refresh##mics")) micNames = null;
+        if (Theme.Quiet("Refresh##mics")) micNames = null;
 
         var after = config.VoiceCheckAfter;
         if (ImGui.Checkbox("Check grammar right after", ref after)) { config.VoiceCheckAfter = after; changed = true; }

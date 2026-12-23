@@ -3,6 +3,7 @@ using System.Globalization;
 using System.Numerics;
 using System.Text;
 using Dalamud.Bindings.ImGui;
+using Dalamud.Interface;
 
 namespace GrammarChat;
 
@@ -43,7 +44,6 @@ public sealed partial class Plugin
     private string noteDraft = "";
     private bool noteDirty;
     private long noteEditedAt;
-    private bool searchOpen;
     private string searchWord = "", searchPerson = "", searchFrom = "", searchTo = "";
     private List<SearchHit> searchHits = [];
     private volatile bool searching;
@@ -275,15 +275,21 @@ public sealed partial class Plugin
         FlushNote(false);
 
         ImGui.SetNextWindowSize(new Vector2(900, 640), ImGuiCond.FirstUseEver);
-        ImGui.SetNextWindowSizeConstraints(new Vector2(560, 400), new Vector2(float.MaxValue, float.MaxValue));
+        ImGui.SetNextWindowSizeConstraints(new Vector2(640, 420), new Vector2(float.MaxValue, float.MaxValue));
         using var theme = Theme.Push();
         var keepOpen = true;
         if (ImGui.Begin("Chat History###GrammarChatHistory", ref keepOpen))
         {
-            DrawHistoryTop();
-            DrawSearchPanel();
-            DrawContactTable();
-            DrawHistoryViewer();
+            // People, search and questions on the left. The conversation keeps the whole right side, so it never gets squeezed out.
+            var left = Math.Clamp(ImGui.GetContentRegionAvail().X * 0.36f, 230f, 400f);
+            ImGui.PushStyleColor(ImGuiCol.ChildBg, Vector4.Zero);
+            if (ImGui.BeginChild("##historyLeft", new Vector2(left, 0), false)) DrawHistoryLeft();
+            ImGui.EndChild();
+            ImGui.SameLine();
+            var right = ImGui.BeginChild("##historyRight", Vector2.Zero, false);
+            ImGui.PopStyleColor();
+            if (right) DrawHistoryViewer();
+            ImGui.EndChild();
             Theme.InnerGlow(false);
         }
 
@@ -301,30 +307,84 @@ public sealed partial class Plugin
 
     // ---- The list of people ------------------------------------------------------------------------------------
 
-    private void DrawHistoryTop()
+    private const int LeftPeople = 0, LeftSearch = 1, LeftAsk = 2;
+    private int historyLeft;
+
+    private static readonly (string Label, int Sort)[] HistorySorts =
+        [("Last talked", SortLast), ("First talked", SortFirst), ("Name", SortName), ("Most messages", SortMessages)];
+
+    private void DrawHistoryLeft()
+    {
+        ReadOnlySpan<string> names = ["People", "Search", "Ask AI"];
+        ReadOnlySpan<string> tips =
+        [
+            "Everyone you have talked to",
+            "Find a word or phrase in every conversation, for one person or between two dates",
+            "Ask a question and get an answer from your chat logs, with the lines it used",
+        ];
+        var gap = 5f;
+        var width = MathF.Floor((ImGui.GetContentRegionAvail().X - gap * 2) / 3f);
+        for (var i = 0; i < names.Length; i++)
+        {
+            if (i > 0) ImGui.SameLine(0f, gap);
+            if (Theme.Quiet($"{names[i]}##left{i}", historyLeft == i, new Vector2(width, 0))) historyLeft = i;
+            if (ImGui.IsItemHovered()) Theme.Tip(tips[i]);
+        }
+
+        ImGui.Spacing();
+        if (historyLeft == LeftSearch) DrawSearchPanel();
+        else if (historyLeft == LeftAsk) DrawAskPanel();
+        else DrawPeople();
+    }
+
+    private void DrawPeople()
     {
         var settings = config.Messenger;
-        ImGui.SetNextItemWidth(240);
-        ImGui.InputTextWithHint("##historyFind", "Search people or notes", ref historyFind, 60);
-        ImGui.SameLine();
+        ImGui.SetNextItemWidth(-1);
+        ImGui.InputTextWithHint("##historyFind", "Find a person or note", ref historyFind, 60);
+
+        var arrow = settings.HistoryDescending ? "Newest" : "Oldest";
+        if (settings.HistorySort == SortName) arrow = settings.HistoryDescending ? "Z to A" : "A to Z";
+        if (settings.HistorySort == SortMessages) arrow = settings.HistoryDescending ? "Most" : "Fewest";
+        var arrowWidth = ImGui.CalcTextSize("Newest").X + ImGui.GetStyle().FramePadding.X * 2 + 4f;
+        ImGui.SetNextItemWidth(ImGui.GetContentRegionAvail().X - arrowWidth - 5f);
+        if (ImGui.BeginCombo("##historySort", "Sort: " + HistorySorts.First(o => o.Sort == settings.HistorySort || o.Sort == SortLast && settings.HistorySort > SortMessages).Label))
+        {
+            foreach (var (label, sort) in HistorySorts)
+            {
+                if (!ImGui.Selectable(label, sort == settings.HistorySort)) continue;
+                settings.HistorySort = sort;
+                // Names start A to Z. Everything else starts with the most recent or biggest.
+                settings.HistoryDescending = sort != SortName;
+                PluginInterface.SavePluginConfig(config);
+            }
+
+            ImGui.EndCombo();
+        }
+
+        ImGui.SameLine(0f, 5f);
+        if (Theme.Quiet($"{arrow}##historyOrder", false, new Vector2(arrowWidth, 0)))
+        {
+            settings.HistoryDescending = !settings.HistoryDescending;
+            PluginInterface.SavePluginConfig(config);
+        }
+
+        if (ImGui.IsItemHovered()) Theme.Tip("Click to turn the order around");
+
         var channels = settings.HistoryShowChannels;
-        if (ImGui.Checkbox("Channels", ref channels))
+        if (ImGui.Checkbox("Channels too", ref channels))
         {
             settings.HistoryShowChannels = channels;
             PluginInterface.SavePluginConfig(config);
         }
 
-        if (ImGui.IsItemHovered()) ImGui.SetTooltip("Also list Party, Free Company, Linkshells and the other channel logs");
-        ImGui.SameLine();
-        if (ImGui.SmallButton("Refresh")) RefreshContacts();
-
+        if (ImGui.IsItemHovered()) Theme.Tip("Also list Party, Free Company, Linkshells and the other channel logs");
         ImGui.SameLine();
         ImGui.PushStyleColor(ImGuiCol.Text, Theme.Dim);
-        var total = contacts.Sum(c => (long)c.Messages);
-        ImGui.TextUnformatted(contactsLoading && contacts.Count == 0
-            ? "Reading logs..."
-            : $"{shownContacts.Count:N0} conversations, {total:N0} messages in all logs");
+        ImGui.TextUnformatted(contactsLoading && contacts.Count == 0 ? "Reading logs..." : $"{shownContacts.Count:N0} shown");
         ImGui.PopStyleColor();
+        if (ImGui.IsItemHovered()) Theme.Tip($"{contacts.Sum(c => (long)c.Messages):N0} messages in all logs");
+        DrawContactList();
     }
 
     private List<LogSummary> FilterContacts()
@@ -350,77 +410,87 @@ public sealed partial class Plugin
         return sorted.ThenBy(c => c.Player, StringComparer.OrdinalIgnoreCase).ToList();
     }
 
-    private static ImGuiTableColumnFlags SortColumnFlags(int key, MessengerSettings settings)
-    {
-        var flags = ImGuiTableColumnFlags.None;
-        // Names start A to Z. Everything else starts with the most recent or biggest.
-        if (settings.HistorySort == key)
-        {
-            flags |= ImGuiTableColumnFlags.DefaultSort;
-            if (settings.HistoryDescending) flags |= ImGuiTableColumnFlags.PreferSortDescending;
-        }
-        else if (key != SortName)
-        {
-            flags |= ImGuiTableColumnFlags.PreferSortDescending;
-        }
-
-        return flags;
-    }
-
     private void DrawSearchPanel()
     {
-        if (ImGui.SmallButton(searchOpen ? "Hide search##searchToggle" : "Search all logs##searchToggle")) searchOpen = !searchOpen;
-        if (ImGui.IsItemHovered()) ImGui.SetTooltip("Find a word or phrase in every conversation, for one person or between two dates");
-        ImGui.SameLine();
-        if (ImGui.SmallButton(askOpen ? "Hide AI##askToggle" : "Ask the AI##askToggle")) askOpen = !askOpen;
-        if (ImGui.IsItemHovered()) ImGui.SetTooltip("Ask a question and get an answer from your chat logs, with the lines it used");
-        if (askOpen) DrawAskPanel();
-        if (!searchOpen) return;
-
         var submit = false;
-        ImGui.SetNextItemWidth(200);
+        ImGui.SetNextItemWidth(-1);
         submit |= ImGui.InputTextWithHint("##searchWord", "Word or phrase", ref searchWord, 100, ImGuiInputTextFlags.EnterReturnsTrue);
-        ImGui.SameLine();
-        ImGui.SetNextItemWidth(170);
-        submit |= ImGui.InputTextWithHint("##searchPerson", "Person or note", ref searchPerson, 60, ImGuiInputTextFlags.EnterReturnsTrue);
-        ImGui.SameLine();
-        ImGui.SetNextItemWidth(100);
+        ImGui.SetNextItemWidth(-1);
+        submit |= ImGui.InputTextWithHint("##searchPerson", "Person or note (optional)", ref searchPerson, 60, ImGuiInputTextFlags.EnterReturnsTrue);
+        var go = ImGui.CalcTextSize("Search").X + ImGui.GetStyle().FramePadding.X * 2;
+        var half = MathF.Floor((ImGui.GetContentRegionAvail().X - go - 10f) / 2f);
+        ImGui.SetNextItemWidth(half);
         submit |= ImGui.InputTextWithHint("##searchFrom", "From date", ref searchFrom, 12, ImGuiInputTextFlags.EnterReturnsTrue);
-        ImGui.SameLine();
-        ImGui.SetNextItemWidth(100);
+        if (ImGui.IsItemHovered()) Theme.Tip("Like 2026-12-20. Leave it empty for no limit.");
+        ImGui.SameLine(0f, 5f);
+        ImGui.SetNextItemWidth(half);
         submit |= ImGui.InputTextWithHint("##searchTo", "To date", ref searchTo, 12, ImGuiInputTextFlags.EnterReturnsTrue);
-        ImGui.SameLine();
-        if (ImGui.SmallButton("Search##searchGo")) submit = true;
+        if (ImGui.IsItemHovered()) Theme.Tip("Like 2026-12-20. Leave it empty for no limit.");
+        ImGui.SameLine(0f, 5f);
+        if (Theme.PrimaryButton("Search##searchGo")) submit = true;
         if (submit && !searching) RunSearch();
-
-        if (searchStatus.Length > 0)
-        {
-            ImGui.PushStyleColor(ImGuiCol.Text, Theme.Dim);
-            ImGui.TextUnformatted(searchStatus + "  Dates look like 2026-12-20. Leave one empty for no limit.");
-            ImGui.PopStyleColor();
-        }
+        Theme.Hint(searchStatus.Length > 0 ? searchStatus : "Looks through every conversation. Click a result to jump to it.");
 
         var hits = searchHits;
         if (hits.Count == 0) return;
-        var settings = config.Messenger;
-        var height = Math.Clamp(hits.Count * (ImGui.GetTextLineHeight() + 6f) + 8f, 60f, Math.Max(120f, ImGui.GetContentRegionAvail().Y * 0.30f));
-        if (!ImGui.BeginChild("##searchResults", new Vector2(0, height), true))
+        if (ImGui.BeginChild("##searchResults", Vector2.Zero, false))
         {
-            ImGui.EndChild();
-            return;
-        }
-
-        for (var i = 0; i < hits.Count; i++)
-        {
-            var hit = hits[i];
-            var who = hit.Entry.Mine ? MyDisplayName(settings) : hit.Entry.Speaker;
-            var text = hit.Entry.Text.Length <= 110 ? hit.Entry.Text : hit.Entry.Text[..107] + "...";
-            var line = $"{DateOf(hit.Entry.Time)} {Clock(hit.Entry.Time, settings)}   {ContactLabel(hit.Player)}   {who}: {text}";
-            if (ImGui.Selectable($"{line}##hit{i}", hit.Player == historyKey && viewerHighlight != null && viewerHighlight == hit.Entry)) OpenHit(hit);
-            if (ImGui.IsItemHovered()) ImGui.SetTooltip($"{hit.Entry.Text}\n\nClick to jump to this message in the conversation");
+            for (var i = 0; i < hits.Count; i++)
+            {
+                if (MessageRow(i, hits[i].Player, hits[i].Entry)) OpenHit(hits[i]);
+            }
         }
 
         ImGui.EndChild();
+    }
+
+    /// <summary>Text cut short with "..." so it fits.</summary>
+    private static string Fitted(string text, float width)
+    {
+        if (ImGui.CalcTextSize(text).X <= width) return text;
+        var (low, high) = (0, text.Length);
+        while (low < high)
+        {
+            var mid = (low + high + 1) / 2;
+            if (ImGui.CalcTextSize(text[..mid] + "...").X <= width) low = mid;
+            else high = mid - 1;
+        }
+
+        if (low > 0 && char.IsHighSurrogate(text[low - 1])) low--;
+        return text[..low].TrimEnd() + "...";
+    }
+
+    /// <summary>One message in a list of results: whose chat and when, then the text on up to two lines. True when clicked.</summary>
+    private bool MessageRow(int index, string player, LogEntry entry, string mark = "")
+    {
+        const float pad = 6f;
+        var settings = config.Messenger;
+        var line = ImGui.GetTextLineHeight();
+        var width = ImGui.GetContentRegionAvail().X;
+        var text = $"{(entry.Mine ? MyDisplayName(settings) : ShortName(entry.Speaker))}: {entry.Text}";
+        var lines = WrapText(text, width - pad * 2, width - pad * 2);
+        var rows = Math.Min(2, lines.Length);
+        var pos = ImGui.GetCursorScreenPos();
+        var chosen = viewerHighlight != null && player == historyKey && viewerHighlight == entry;
+        var clicked = ImGui.Selectable($"##hit{index}", chosen, ImGuiSelectableFlags.None, new Vector2(0, line * (rows + 1) + pad));
+        if (!ImGui.IsItemVisible()) return clicked;
+        if (ImGui.IsItemHovered()) Theme.Tip($"{ContactLabel(player)}, {Moment(entry.Time, settings)}\n{entry.Text}\n\nClick to jump to this message");
+
+        var dl = ImGui.GetWindowDrawList();
+        var when = $"{DateOf(entry.Time)} {(entry.Time.Length >= 16 ? entry.Time[11..16] : "")}".Trim();
+        var whenWidth = ImGui.CalcTextSize(when).X;
+        dl.AddText(pos + new Vector2(pad, pad / 2f), Theme.U(Theme.Cyan), Fitted(mark + ShortName(ContactLabel(player)), width - whenWidth - pad * 3));
+        dl.AddText(pos + new Vector2(width - whenWidth - pad, pad / 2f), Theme.U(Theme.Dim), when);
+        for (var i = 0; i < rows; i++)
+        {
+            // The last line shown stands for everything that is left.
+            var part = i == rows - 1 && lines.Length > rows
+                ? Fitted(text[lines[i].Start..].Replace('\n', ' '), width - pad * 2)
+                : text.Substring(lines[i].Start, lines[i].Length);
+            dl.AddText(pos + new Vector2(pad, pad / 2f + line * (i + 1)), Theme.U(Theme.Body), part);
+        }
+
+        return clicked;
     }
 
     /// <summary>The note you keep on this contact, such as "raid lead, Tuesdays". It is saved a moment after you stop typing.</summary>
@@ -434,7 +504,7 @@ public sealed partial class Plugin
             noteDirty = false;
         }
 
-        ImGui.SetNextItemWidth(Math.Min(420f, ImGui.GetContentRegionAvail().X));
+        ImGui.SetNextItemWidth(-1);
         if (ImGui.InputTextWithHint("##contactNote", "Note about this contact, e.g. raid lead, Tuesdays", ref noteDraft, 200))
         {
             noteDirty = true;
@@ -442,8 +512,9 @@ public sealed partial class Plugin
         }
     }
 
-    private void DrawContactTable()
+    private void DrawContactList()
     {
+        const float pad = 6f;
         var settings = config.Messenger;
         var cacheKey = HashCode.Combine(contacts.GetHashCode(), historyFind, settings.HistorySort, settings.HistoryDescending, settings.HistoryShowChannels, config.ContactNotes.Count);
         if (cacheKey != shownKey)
@@ -452,63 +523,44 @@ public sealed partial class Plugin
             shownContacts = FilterContacts();
         }
 
-        var height = Math.Max(140f, ImGui.GetContentRegionAvail().Y * 0.38f);
-        const ImGuiTableFlags flags = ImGuiTableFlags.Sortable | ImGuiTableFlags.ScrollY | ImGuiTableFlags.RowBg
-                                      | ImGuiTableFlags.BordersInnerV | ImGuiTableFlags.Resizable | ImGuiTableFlags.SizingStretchProp
-                                      | ImGuiTableFlags.NoSavedSettings;
-        if (!ImGui.BeginTable("##contacts", 5, flags, new Vector2(0f, height), 0f)) return;
-
-        ImGui.TableSetupScrollFreeze(0, 1);
-        ImGui.TableSetupColumn("Name", SortColumnFlags(SortName, settings), 2.2f, SortName);
-        ImGui.TableSetupColumn("Last talked", SortColumnFlags(SortLast, settings), 2.6f, SortLast);
-        ImGui.TableSetupColumn("First talked", SortColumnFlags(SortFirst, settings), 1.8f, SortFirst);
-        ImGui.TableSetupColumn("Messages", SortColumnFlags(SortMessages, settings), 0.9f, SortMessages);
-        ImGui.TableSetupColumn("Note", ImGuiTableColumnFlags.NoSort, 2.4f);
-        ImGui.TableHeadersRow();
-
-        // Clicking a header changes the sort. It is remembered for next time.
-        var specs = ImGui.TableGetSortSpecs();
-        if (!specs.IsNull && specs.SpecsDirty && specs.SpecsCount > 0)
+        if (!ImGui.BeginChild("##contacts", Vector2.Zero, false))
         {
-            var spec = specs.Specs;
-            var key = (int)spec.ColumnUserID;
-            var descending = spec.SortDirection == ImGuiSortDirection.Descending;
-            if (key != settings.HistorySort || descending != settings.HistoryDescending)
-            {
-                settings.HistorySort = key;
-                settings.HistoryDescending = descending;
-                PluginInterface.SavePluginConfig(config);
-            }
-
-            specs.SpecsDirty = false;
+            ImGui.EndChild();
+            return;
         }
 
+        if (shownContacts.Count == 0 && !contactsLoading) Theme.Hint(contacts.Count == 0 ? "No logs yet. They start with your next tell." : "Nobody matches.");
+        var line = ImGui.GetTextLineHeight();
+        var width = ImGui.GetContentRegionAvail().X;
+        var dl = ImGui.GetWindowDrawList();
         foreach (var contact in shownContacts)
         {
-            ImGui.TableNextRow();
-            ImGui.TableSetColumnIndex(0);
-            if (ImGui.Selectable($"{ContactLabel(contact.Player)}##row{contact.Player}", contact.Player == historyKey, ImGuiSelectableFlags.SpanAllColumns))
-                SelectContact(contact.Player);
-            if (ImGui.IsItemHovered()) ImGui.SetTooltip($"{contact.Player}\n{contact.Messages:N0} messages, {contact.Days:N0} days, log {FormatSize(contact.Bytes)}\nDouble-click to open in the messenger");
-            if (ImGui.IsItemHovered() && ImGui.IsMouseDoubleClicked(ImGuiMouseButton.Left) && settings.Enabled) OpenConversation(contact.Player);
-
-            ImGui.TableSetColumnIndex(1);
-            ImGui.TextUnformatted($"{Moment(contact.LastTime, settings)}   {Ago(contact.Last)}");
-            ImGui.TableSetColumnIndex(2);
-            ImGui.TextUnformatted(Moment(contact.FirstTime, settings));
-            ImGui.TableSetColumnIndex(3);
-            ImGui.TextUnformatted(contact.Messages.ToString("N0", CultureInfo.CurrentCulture));
-            ImGui.TableSetColumnIndex(4);
-            var note = NoteFor(contact.Player);
-            if (note.Length > 0)
+            // Name and when, then your note or how much you wrote.
+            var pos = ImGui.GetCursorScreenPos();
+            if (ImGui.Selectable($"##row{contact.Player}", contact.Player == historyKey, ImGuiSelectableFlags.AllowDoubleClick, new Vector2(0, line * 2 + pad)))
             {
-                ImGui.PushStyleColor(ImGuiCol.Text, Theme.Dim);
-                ImGui.TextUnformatted(note);
-                ImGui.PopStyleColor();
+                if (ImGui.IsMouseDoubleClicked(ImGuiMouseButton.Left) && settings.Enabled) OpenConversation(contact.Player);
+                else if (contact.Player != historyKey) SelectContact(contact.Player);
             }
+
+            if (!ImGui.IsItemVisible()) continue;
+            var note = NoteFor(contact.Player);
+            if (ImGui.IsItemHovered())
+            {
+                Theme.Tip($"{contact.Player}\n{(note.Length > 0 ? note + "\n" : "")}First talked {Moment(contact.FirstTime, settings)}\nLast talked {Moment(contact.LastTime, settings)}\n" +
+                                 $"{contact.Messages:N0} messages, {contact.Days:N0} days, log {FormatSize(contact.Bytes)}" +
+                                 (settings.Enabled ? "\nDouble-click to open in the messenger" : ""));
+            }
+
+            var when = settings.HistorySort == SortFirst ? DateOf(contact.FirstTime) : Ago(contact.Last);
+            var whenWidth = ImGui.CalcTextSize(when).X;
+            dl.AddText(pos + new Vector2(pad, pad / 2f), Theme.U(Theme.Bright), Fitted(ContactLabel(contact.Player), width - whenWidth - pad * 3));
+            dl.AddText(pos + new Vector2(width - whenWidth - pad, pad / 2f), Theme.U(Theme.Dim), when);
+            var second = note.Length > 0 ? note : $"{contact.Messages:N0} messages";
+            dl.AddText(pos + new Vector2(pad, pad / 2f + line), Theme.U(note.Length > 0 ? Theme.Cyan : Theme.Dim), Fitted(second, width - pad * 2));
         }
 
-        ImGui.EndTable();
+        ImGui.EndChild();
     }
 
     // ---- One conversation ------------------------------------------------------------------------------------
@@ -520,7 +572,7 @@ public sealed partial class Plugin
         if (historyKey == null || viewer == null)
         {
             ImGui.PushStyleColor(ImGuiCol.Text, Theme.Dim);
-            ImGui.TextWrapped("Pick someone above to read everything you have said to each other. Click a column header to sort by when you last talked, when you first talked, name, or how much you wrote.");
+            ImGui.TextWrapped("Pick someone on the left to read everything you have said to each other.");
             ImGui.PopStyleColor();
             return;
         }
@@ -535,43 +587,50 @@ public sealed partial class Plugin
         ImGui.PopStyleColor();
         if (summary != null)
         {
+            ImGui.SameLine();
             ImGui.PushStyleColor(ImGuiCol.Text, Theme.Dim);
-            ImGui.TextWrapped($"First talked {Moment(summary.FirstTime, settings)}   |   Last talked {Moment(summary.LastTime, settings)} ({Ago(summary.Last)})\n" +
-                              $"{summary.Messages:N0} messages ({summary.Mine:N0} from you, {summary.Messages - summary.Mine:N0} from them) over {summary.Days:N0} days   |   log {FormatSize(summary.Bytes)}");
+            ImGui.TextUnformatted(Fitted($"{summary.Messages:N0} messages over {summary.Days:N0} days, last {Ago(summary.Last)}", ImGui.GetContentRegionAvail().X));
             ImGui.PopStyleColor();
+            if (ImGui.IsItemHovered())
+            {
+                Theme.Tip($"First talked {Moment(summary.FirstTime, settings)}\nLast talked {Moment(summary.LastTime, settings)}\n" +
+                                 $"{summary.Mine:N0} messages from you, {summary.Messages - summary.Mine:N0} from them\nLog {FormatSize(summary.Bytes)}");
+            }
         }
 
         DrawNoteEditor(historyKey);
         DrawFriendMemory(historyKey);
 
+        const float between = 5f;
+        var words = ToolWidth("Messenger", true) + ToolWidth("Copy", true) + ToolWidth("Export", true) + ToolWidth("Exports folder", true) + between * 3
+                    <= ImGui.GetContentRegionAvail().X;
         if (settings.Enabled)
         {
-            if (ImGui.SmallButton("Open in messenger")) OpenConversation(historyKey);
-            ImGui.SameLine();
+            if (ToolButton("##hMessenger", FontAwesomeIcon.CommentDots, "Messenger", "Open this conversation in the messenger", words, main: true, themed: true)) OpenConversation(historyKey);
+            ImGui.SameLine(0f, between);
         }
 
-        if (ImGui.SmallButton("Copy shown")) CopyShown();
-        if (ImGui.IsItemHovered()) ImGui.SetTooltip("Copies the messages listed below, oldest first");
-        ImGui.SameLine();
-        if (ImGui.SmallButton("Export to file")) ExportShown();
-        if (ImGui.IsItemHovered()) ImGui.SetTooltip("Saves the messages listed below as a text file");
-        ImGui.SameLine();
-        if (ImGui.SmallButton("Open exports folder")) OpenFolder(ExportFolder());
+        if (ToolButton("##hCopy", FontAwesomeIcon.Copy, "Copy", "Copy the messages listed below, oldest first", words, themed: true)) CopyShown();
+        ImGui.SameLine(0f, between);
+        if (ToolButton("##hExport", FontAwesomeIcon.FileExport, "Export", "Save the messages listed below as a text file", words, themed: true)) ExportShown();
+        ImGui.SameLine(0f, between);
+        if (ToolButton("##hFolder", FontAwesomeIcon.FolderOpen, "Exports folder", "Open the folder with your exported files", words, themed: true)) OpenFolder(ExportFolder());
         if (historyStatus.Length > 0)
         {
-            ImGui.SameLine();
             ImGui.PushStyleColor(ImGuiCol.Text, Theme.Dim);
-            ImGui.TextUnformatted(historyStatus);
+            ImGui.TextWrapped(historyStatus);
             ImGui.PopStyleColor();
-            if (exportedPath != null && ImGui.IsItemHovered()) ImGui.SetTooltip(exportedPath);
+            if (exportedPath != null && ImGui.IsItemHovered()) Theme.Tip(exportedPath);
         }
 
         // Narrow it down: by text, by day, and which end to start from.
-        ImGui.SetNextItemWidth(230);
+        var check = ImGui.GetFrameHeight() + ImGui.GetStyle().ItemInnerSpacing.X + ImGui.CalcTextSize("Newest first").X;
+        var boxes = Math.Max(120f, ImGui.GetContentRegionAvail().X - check - between * 2);
+        ImGui.SetNextItemWidth(MathF.Floor(boxes * 0.52f));
         if (ImGui.InputTextWithHint("##viewerFind", "Search this conversation", ref viewerFind, 100)) ApplyViewerFilter();
-        ImGui.SameLine();
-        DrawDayPicker();
-        ImGui.SameLine();
+        ImGui.SameLine(0f, between);
+        DrawDayPicker(MathF.Floor(boxes * 0.48f));
+        ImGui.SameLine(0f, between);
         var newest = settings.HistoryNewestFirst;
         if (ImGui.Checkbox("Newest first", ref newest))
         {
@@ -583,9 +642,8 @@ public sealed partial class Plugin
         var shown = viewer.Messages.Count;
         if (viewerDay.Length > 0 || viewerFind.Length > 0)
         {
-            ImGui.SameLine();
             ImGui.PushStyleColor(ImGuiCol.Text, Theme.Dim);
-            ImGui.TextUnformatted($"{shown:N0} of {viewerAll.Count:N0}");
+            ImGui.TextWrapped($"{shown:N0} of {viewerAll.Count:N0} messages." + (viewerFind.Length > 0 && shown > 0 ? " Click one to see it in the whole conversation." : ""));
             ImGui.PopStyleColor();
         }
 
@@ -625,12 +683,12 @@ public sealed partial class Plugin
         ImGui.EndChild();
     }
 
-    private void DrawDayPicker()
+    private void DrawDayPicker(float width)
     {
         var label = viewerDay.Length == 0
             ? $"All days ({viewerDays.Count:N0})"
             : $"{DayLabel(viewerDay)} ({viewerDays.FirstOrDefault(d => d.Date == viewerDay).Count:N0})";
-        ImGui.SetNextItemWidth(260);
+        ImGui.SetNextItemWidth(width);
         if (!ImGui.BeginCombo("##viewerDay", label)) return;
 
         if (ImGui.Selectable($"All days ({viewerDays.Count:N0})", viewerDay.Length == 0))

@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
+using Dalamud.Interface;
 
 namespace GrammarChat;
 
@@ -12,33 +13,36 @@ public sealed partial class Plugin
     private void DrawWindow()
     {
         if (!open) return;
-        ImGui.SetNextWindowSize(new Vector2(640, 600), ImGuiCond.FirstUseEver);
-        ImGui.SetNextWindowSizeConstraints(new Vector2(520, 420), new Vector2(float.MaxValue, float.MaxValue));
+        ImGui.SetNextWindowSize(new Vector2(760, 620), ImGuiCond.FirstUseEver);
+        ImGui.SetNextWindowSizeConstraints(new Vector2(620, 420), new Vector2(float.MaxValue, float.MaxValue));
         using var theme = Theme.Push(); // Popped after End, so other plugins keep their own look.
-        if (ImGui.Begin("Grammar Chat v0.48.4###GrammarChatUi", ref open))
+        if (ImGui.Begin("Grammar Chat v0.49.0###GrammarChatUi", ref open))
         {
             DrawBanner();
             if (config.UseAi && !Ai.Ready(config))
                 Theme.Notice(Theme.Magenta, $"Set up {Providers.Get(config.Provider).Name} in the Connection tab to start.");
 
-            if (ImGui.BeginTabBar("##tabs"))
+            if (showGrammarTab) settingsPage = "Grammar";
+            if (showMessengerTab) settingsPage = "Messenger";
+            showGrammarTab = showMessengerTab = false;
+
+            ImGui.PushStyleColor(ImGuiCol.ChildBg, Vector4.Zero);
+            if (ImGui.BeginChild("##menu", new Vector2(MenuWidth(), 0), false)) DrawMenu();
+            ImGui.EndChild();
+            ImGui.SameLine();
+            // Each page is its own child, so it remembers how far you scrolled.
+            var visible = ImGui.BeginChild($"##page{settingsPage}", Vector2.Zero, false);
+            ImGui.PopStyleColor();
+            if (visible)
             {
-                var changed = false;
-                changed |= Tab("Grammar", DrawGrammarTab, showGrammarTab);
-                changed |= Tab("Replies", DrawRepliesTab);
-                changed |= Tab("Smart", DrawSmartTab);
-                changed |= Tab("Messenger", DrawMessengerTab, showMessengerTab);
-                changed |= Tab("Chat logs", DrawLogsTab);
-                changed |= Tab("Usage", DrawUsageTab);
-                changed |= Tab("Keys", DrawKeysTab);
-                changed |= Tab("Connection", DrawConnectionTab);
-                changed |= Tab("Look", DrawLookTab);
-                showGrammarTab = false;
-                showMessengerTab = false;
-                ImGui.EndTabBar();
+                ImGui.Dummy(new Vector2(0f, 1f));
+                ImGui.PushItemWidth(-Math.Min(200f, ImGui.GetContentRegionAvail().X * 0.42f)); // Leaves room for the labels on the right.
+                var changed = Pages().First(p => p.Name == settingsPage).Draw();
+                ImGui.PopItemWidth();
                 if (changed) PluginInterface.SavePluginConfig(config);
             }
 
+            ImGui.EndChild();
             Theme.InnerGlow(false);
         }
 
@@ -58,16 +62,52 @@ public sealed partial class Plugin
         Theme.Banner(subtitle, pill, color, busy);
     }
 
-    /// <summary>Draws one tab. The content returns true if a setting changed.</summary>
-    private static bool Tab(string label, Func<bool> content, bool select = false)
+    // ---- The menu on the left ----
+
+    private string settingsPage = "Grammar";
+    private (string Name, FontAwesomeIcon Icon, Func<bool> Draw)[]? pages;
+
+    /// <summary>The pages of the window. Drawing one returns true if a setting changed.</summary>
+    private (string Name, FontAwesomeIcon Icon, Func<bool> Draw)[] Pages() => pages ??=
+    [
+        ("Grammar", FontAwesomeIcon.SpellCheck, DrawGrammarTab),
+        ("Replies", FontAwesomeIcon.Reply, DrawRepliesTab),
+        ("Smart", FontAwesomeIcon.Magic, DrawSmartTab),
+        ("Messenger", FontAwesomeIcon.CommentDots, DrawMessengerTab),
+        ("Chat logs", FontAwesomeIcon.Book, DrawLogsTab),
+        ("Usage", FontAwesomeIcon.ChartBar, DrawUsageTab),
+        ("Keys", FontAwesomeIcon.Keyboard, DrawKeysTab),
+        ("Connection", FontAwesomeIcon.Plug, DrawConnectionTab),
+        ("Look", FontAwesomeIcon.Palette, DrawLookTab),
+    ];
+
+    private float MenuWidth() => Pages().Max(p => ImGui.CalcTextSize(p.Name).X) + ToolIconWidth() + 38f;
+
+    private void DrawMenu()
     {
-        if (!ImGui.BeginTabItem(label, select ? ImGuiTabItemFlags.SetSelected : ImGuiTabItemFlags.None)) return false;
-        ImGui.Spacing();
-        ImGui.PushItemWidth(-200); // Leaves room for the labels on the right.
-        var changed = content();
-        ImGui.PopItemWidth();
-        ImGui.EndTabItem();
-        return changed;
+        var dl = ImGui.GetWindowDrawList();
+        var slot = ToolIconWidth();
+        var size = new Vector2(ImGui.GetContentRegionAvail().X - 4f, ImGui.GetTextLineHeight() + 14f);
+        ImGui.PushStyleVar(ImGuiStyleVar.ItemSpacing, new Vector2(0f, 3f));
+        foreach (var (name, icon, _) in Pages())
+        {
+            var pos = ImGui.GetCursorScreenPos();
+            if (ImGui.InvisibleButton($"##menu{name}", size)) settingsPage = name;
+            var chosen = settingsPage == name;
+            var hovered = ImGui.IsItemHovered();
+            if (chosen || hovered) dl.AddRectFilled(pos, pos + size, Theme.U(Theme.A(Theme.Violet, chosen ? 0.38f : 0.18f)), 6f, ImDrawFlags.None);
+            if (chosen) dl.AddRectFilled(pos + new Vector2(0f, 6f), pos + new Vector2(3f, size.Y - 6f), Theme.U(Theme.Cyan), 2f, ImDrawFlags.None);
+
+            var glyph = icon.ToIconString();
+            ImGui.PushFont(UiBuilder.IconFont);
+            var glyphSize = ImGui.CalcTextSize(glyph);
+            dl.AddText(new Vector2(MathF.Round(pos.X + 10f + (slot - glyphSize.X) / 2f), MathF.Round(pos.Y + (size.Y - glyphSize.Y) / 2f)),
+                Theme.U(chosen ? Theme.Cyan : Theme.Dim), glyph);
+            ImGui.PopFont();
+            dl.AddText(new Vector2(pos.X + 18f + slot, pos.Y + 7f), Theme.U(chosen || hovered ? Theme.Bright : Theme.Body), name);
+        }
+
+        ImGui.PopStyleVar();
     }
 
     private static void Heading(string text) => Theme.Section(text);
@@ -179,7 +219,7 @@ public sealed partial class Plugin
         if (ImGui.InputTextWithHint("Skip windows named", "e.g. Dalamud, Settings", ref ignore, 200)) { config.ExternalIgnore = ignore; changed = true; }
         var breakModes = new[] { "Auto: drop wrapping breaks", "Keep every line break", "Turn line breaks into spaces" };
         var breaks = Math.Clamp(config.ExternalLineBreaks, 0, breakModes.Length - 1);
-        if (ImGui.Combo("Line breaks in plugin boxes", ref breaks, breakModes, breakModes.Length)) { config.ExternalLineBreaks = breaks; changed = true; }
+        if (ImGui.Combo("Line breaks", ref breaks, breakModes, breakModes.Length)) { config.ExternalLineBreaks = breaks; changed = true; }
         ImGui.EndDisabled();
         var native = config.NativeInput;
         if (ImGui.Checkbox("The game's own text boxes (party finder, mail, search info...)", ref native)) { config.NativeInput = native; changed = true; }
@@ -594,7 +634,8 @@ public sealed partial class Plugin
                    "game names, people's names and your own words. Checks without the AI skip them too.");
         ImGui.BeginDisabled(!config.ProtectGameWords);
         var gameData = config.ProtectGameData;
-        if (ImGui.Checkbox("Names from the game (places, duties, jobs, peoples, NPCs, enemies, items, mounts, minions)", ref gameData)) { config.ProtectGameData = gameData; changed = true; }
+        if (ImGui.Checkbox("Names from the game", ref gameData)) { config.ProtectGameData = gameData; changed = true; }
+        if (ImGui.IsItemHovered()) Theme.Tip("Places, duties, jobs, peoples, NPCs, enemies, items, mounts and minions");
         var contacts = config.ProtectContacts;
         if (ImGui.Checkbox("Names of the people I chat with, my party and me", ref contacts)) { config.ProtectContacts = contacts; changed = true; }
         var hide = config.HideChangedWords;

@@ -582,6 +582,8 @@ public sealed partial class Plugin : IDalamudPlugin
         DrawHistoryWindow();
     }
 
+    private const float PopupTextWidth = 500f;
+    private Vector2 popupSize;
     private bool popupReviewOpen;
     private int popupReviewIndex;
     private DiffReview? popupReview;
@@ -590,7 +592,12 @@ public sealed partial class Plugin : IDalamudPlugin
     {
         if (popupFor == null && draft == null) return;
         var origin = ImGui.GetMainViewport().Pos;
-        ImGui.SetNextWindowPos(origin + popupAt - new Vector2(0, 4), ImGuiCond.Always, new Vector2(0, 1));
+        // Above the chat bar, but never past the edges of the screen.
+        var screen = ImGui.GetMainViewport().Size;
+        var place = new Vector2(
+            Math.Clamp(popupAt.X, 0f, Math.Max(0f, screen.X - popupSize.X)),
+            Math.Min(screen.Y, Math.Max(popupAt.Y - 4f, popupSize.Y + 4f)));
+        ImGui.SetNextWindowPos(origin + place, ImGuiCond.Always, new Vector2(0, 1));
         const ImGuiWindowFlags flags = ImGuiWindowFlags.NoDecoration | ImGuiWindowFlags.AlwaysAutoResize |
                                        ImGuiWindowFlags.NoMove | ImGuiWindowFlags.NoSavedSettings |
                                        ImGuiWindowFlags.NoFocusOnAppearing;
@@ -604,7 +611,9 @@ public sealed partial class Plugin : IDalamudPlugin
             if (status.Length > 0)
             {
                 ImGui.PushStyleColor(ImGuiCol.Text, Theme.Dim);
+                ImGui.PushTextWrapPos(PopupTextWidth);
                 ImGui.TextUnformatted(status);
+                ImGui.PopTextWrapPos();
                 ImGui.PopStyleColor();
             }
 
@@ -613,24 +622,16 @@ public sealed partial class Plugin : IDalamudPlugin
                 for (var i = 0; i < r.Options.Count; i++)
                 {
                     var option = r.Options[i];
-                    // "##i" gives each button its own ID without showing it.
-                    if (Theme.Chip($"{PickPrefix(i)}{Short(option)}##{i}")) _ = Framework.RunOnFrameworkThread(() => Apply(r, option));
-                    if (ImGui.IsItemHovered()) ImGui.SetTooltip(option);
+                    if (WrappedChip($"##option{i}", PickPrefix(i) + option, PopupTextWidth)) _ = Framework.RunOnFrameworkThread(() => Apply(r, option));
                 }
 
                 if (r.Options.Count > 0 && config.ReviewChanges)
                 {
-                    if (ImGui.SmallButton(popupReviewOpen ? "Hide changes##popupHide" : "Review changes##popupShow"))
-                    {
-                        popupReviewOpen = !popupReviewOpen;
-                        popupReview = null;
-                    }
-
                     if (popupReviewOpen)
                     {
                         popupReviewIndex = DrawReviewPicker(popupReviewIndex, r.Options.Count, "popup");
                         var review = ReviewFor(ref popupReview, r.Original, r.Options[Math.Clamp(popupReviewIndex, 0, r.Options.Count - 1)]);
-                        if (DrawDiff(review, "popup", 460f) is { } merged)
+                        if (DrawDiff(review, "popup", PopupTextWidth) is { } merged)
                         {
                             popupReviewOpen = false;
                             popupReview = null;
@@ -642,11 +643,22 @@ public sealed partial class Plugin : IDalamudPlugin
 
             if (draft is { } text)
             {
-                if (Theme.Chip($"{Short(text)}##draft")) _ = Framework.RunOnFrameworkThread(() => WriteToChatBar(text));
-                if (ImGui.IsItemHovered()) ImGui.SetTooltip(text);
+                if (WrappedChip("##draft", text, PopupTextWidth)) _ = Framework.RunOnFrameworkThread(() => WriteToChatBar(text));
             }
 
-            if (ImGui.SmallButton("Close")) { popupFor = null; draft = null; }
+            if (fromChatBar && result is { Options.Count: > 0 } && config.ReviewChanges)
+            {
+                if (Theme.Quiet(popupReviewOpen ? "Hide changes##popupHide" : "Review changes##popupShow", popupReviewOpen))
+                {
+                    popupReviewOpen = !popupReviewOpen;
+                    popupReview = null;
+                }
+
+                ImGui.SameLine();
+            }
+
+            if (Theme.Quiet("Close")) { popupFor = null; draft = null; }
+            popupSize = ImGui.GetWindowSize();
             Theme.InnerGlow(true, 8f);
         }
 
