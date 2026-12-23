@@ -1,3 +1,6 @@
+# 0.47.3
+- History browser: the jump to a search result works even if "show the whole conversation" is off in the messenger settings, and the highlight is kept when the log is read again.
+
 # 0.47.2
 - History browser: click a search result and the whole conversation opens, scrolled to that message and highlighted, so you can read what was said before and after it. (It used to open that day filtered to the search word.) Pick another contact, or search again, to clear the highlight.
 

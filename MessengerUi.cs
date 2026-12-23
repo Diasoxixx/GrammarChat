@@ -599,7 +599,7 @@ public sealed partial class Plugin
         if (xim) ImGui.PushStyleVar(ImGuiStyleVar.ItemSpacing, new Vector2(0f, settings.LineSpacing));
 
         var count = convo.Messages.Count;
-        var first = settings.ShowWholeConversation ? 0 : Math.Max(0, count - settings.ShownMessages);
+        var first = settings.ShowWholeConversation || ReferenceEquals(convo, viewer) ? 0 : Math.Max(0, count - settings.ShownMessages);
         var width = ImGui.GetContentRegionAvail().X;
 
         // What a message looks like depends on all of this. If any of it changes, every height is worked out again.

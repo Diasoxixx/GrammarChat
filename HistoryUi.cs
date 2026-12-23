@@ -205,6 +205,8 @@ public sealed partial class Plugin
             viewerAll = [];
         }
 
+        // A new read makes new entry objects, so find the highlighted message again.
+        if (viewerHighlight != null) viewerHighlight = viewerAll.FirstOrDefault(e => e == viewerHighlight);
         viewerDays = viewerAll.GroupBy(e => DateOf(e.Time)).Select(g => (g.Key, g.Count())).OrderBy(d => d.Key, StringComparer.Ordinal).ToList();
         if (viewerDay.Length > 0 && viewerDays.All(d => d.Date != viewerDay)) viewerDay = "";
         viewer = new Conversation(historyKey, ChatChannel.ByKey(historyKey));
