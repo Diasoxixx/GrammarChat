@@ -31,6 +31,9 @@ public sealed partial class Plugin
     private string viewerDay = "";
     private string viewerFind = "";
     private int viewerSnap;
+    /// <summary>The message a search result pointed at. It is highlighted, and the list scrolls to it once.</summary>
+    private LogEntry? viewerHighlight;
+    private int viewerJump;
     private string historyStatus = "";
     private string? exportedPath;
 
@@ -123,14 +126,18 @@ public sealed partial class Plugin
         });
     }
 
-    /// <summary>Opens the person's conversation on the day of a search result, with the word looked for.</summary>
+    /// <summary>Opens the person's whole conversation, scrolled to the message a search result pointed at and highlighted.</summary>
     private void OpenHit(SearchHit hit)
     {
         SelectContact(hit.Player);
-        viewerFind = searchWord.Trim();
-        var day = DateOf(hit.Entry.Time);
-        if (viewerDays.Any(d => d.Date == day)) viewerDay = day;
+        viewerDay = "";
+        viewerFind = "";
+        // The shown entry is a different object from the search result, so find the same line in the log.
+        viewerHighlight = viewerAll.FirstOrDefault(e => e == hit.Entry);
         ApplyViewerFilter();
+        if (viewerHighlight == null) return;
+        viewerJump = 60;
+        viewerSnap = 0;
     }
 
     private void OpenHistory(string? key = null)
@@ -176,6 +183,8 @@ public sealed partial class Plugin
         historyKey = key;
         viewerDay = "";
         viewerFind = "";
+        viewerHighlight = null;
+        viewerJump = 0;
         exportedPath = null;
         historyStatus = "";
         ReloadViewer();
@@ -371,8 +380,8 @@ public sealed partial class Plugin
             var who = hit.Entry.Mine ? MyDisplayName(settings) : hit.Entry.Speaker;
             var text = hit.Entry.Text.Length <= 110 ? hit.Entry.Text : hit.Entry.Text[..107] + "...";
             var line = $"{DateOf(hit.Entry.Time)} {Clock(hit.Entry.Time, settings)}   {ContactLabel(hit.Player)}   {who}: {text}";
-            if (ImGui.Selectable($"{line}##hit{i}", hit.Player == historyKey && DateOf(hit.Entry.Time) == viewerDay)) OpenHit(hit);
-            if (ImGui.IsItemHovered()) ImGui.SetTooltip($"{hit.Entry.Text}\n\nClick to open this conversation on that day");
+            if (ImGui.Selectable($"{line}##hit{i}", hit.Player == historyKey && viewerHighlight != null && viewerHighlight == hit.Entry)) OpenHit(hit);
+            if (ImGui.IsItemHovered()) ImGui.SetTooltip($"{hit.Entry.Text}\n\nClick to jump to this message in the conversation");
         }
 
         ImGui.EndChild();
@@ -561,7 +570,7 @@ public sealed partial class Plugin
         {
             DrawMessages(viewer);
             // After opening or filtering, start at the newest message (or the top when newest comes first).
-            if (viewerSnap > 0)
+            if (viewerSnap > 0 && viewerJump <= 0)
             {
                 viewerSnap--;
                 if (settings.HistoryNewestFirst) ImGui.SetScrollY(0f);

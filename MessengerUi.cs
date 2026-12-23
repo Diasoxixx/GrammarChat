@@ -621,9 +621,16 @@ public sealed partial class Plugin
         var y = ImGui.GetCursorPosY();
         var skipped = 0f;
         var budget = 1500;
+
+        // A search result in the history browser asks to be shown: find where it sits, and scroll there once every height before it is known.
+        var target = ReferenceEquals(convo, viewer) ? viewerHighlight : null;
+        var jumping = target != null && viewerJump > 0;
+        var targetY = -1f;
+        var estimated = false;
         for (var i = first; i < count; i++)
         {
             var entry = convo.Messages[i];
+            if (target != null && ReferenceEquals(entry, target)) targetY = y;
 
             // The common case: a height we already know, and the message is off screen. Nothing else to do.
             var height = convo.Heights[i];
@@ -640,7 +647,11 @@ public sealed partial class Plugin
             {
                 // Worked out from the text, without drawing it. Capped per frame so huge logs stay smooth.
                 if (budget-- > 0) height = convo.Heights[i] = MeasureMessage(entry, newDay, width, palette, settings);
-                else height = palette.LineHeight + palette.SpacingY;
+                else
+                {
+                    height = palette.LineHeight + palette.SpacingY;
+                    if (targetY < 0f) estimated = true;
+                }
 
                 if (y + height < scrollY - margin || y > scrollY + viewHeight + margin)
                 {
@@ -657,10 +668,27 @@ public sealed partial class Plugin
             }
 
             var before = ImGui.GetCursorPosY();
+            var top = ImGui.GetCursorScreenPos();
             DrawMessage(convo, entry, date, newDay, palette, settings);
             var measured = ImGui.GetCursorPosY() - before;
             convo.Heights[i] = measured;
             y += measured;
+            if (target != null && ReferenceEquals(entry, target))
+            {
+                var cyan = Theme.A(Theme.Cyan, 0.16f);
+                ImGui.GetWindowDrawList().AddRectFilled(new Vector2(top.X - 4f, top.Y - 1f), new Vector2(top.X + width, top.Y + measured), Theme.U(cyan));
+            }
+        }
+
+        if (jumping)
+        {
+            // Keep trying for a moment: heights are worked out in batches, and the real ones replace the estimates as lines are drawn.
+            viewerJump--;
+            if (targetY >= 0f && !estimated)
+            {
+                ImGui.SetScrollY(Math.Max(0f, targetY - viewHeight * 0.35f));
+                if (viewerJump > 3) viewerJump = 3;
+            }
         }
 
         if (skipped > 0f) ImGui.Dummy(new Vector2(1f, Math.Max(0f, skipped - palette.SpacingY)));

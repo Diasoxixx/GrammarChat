@@ -1,3 +1,6 @@
+# 0.47.2
+- History browser: click a search result and the whole conversation opens, scrolled to that message and highlighted, so you can read what was said before and after it. (It used to open that day filtered to the search word.) Pick another contact, or search again, to clear the highlight.
+
 # 0.47.1
 - Updates now come from one place: github.com/Diasoxixx/GrammarChat. Nothing else changed in the plugin.
 
