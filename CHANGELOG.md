@@ -1,3 +1,8 @@
+# 0.48.0
+- Tell windows, party/channel windows and the history browser: you can select the text of messages by dragging (across several messages too), copy it with Ctrl+C or right-click > Copy selected text, and click web links (http, https and www.) to open them in your browser. Right-click a link for Open link or Copy link. Hover a link to see where it goes.
+- In the history browser, with "Search this conversation" on, a plain click on a message still jumps to it in the whole conversation; dragging selects text instead.
+- The text is now drawn by the plugin itself so it can be selected; look, colours and wrapping should stay the same.
+
 # 0.47.4
 - History browser: when "Search this conversation" is filtering the list, click a message to see it in the whole conversation. The filter is cleared, the list scrolls to that message and highlights it.
 

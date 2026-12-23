@@ -192,6 +192,7 @@ public sealed partial class Plugin
     {
         FlushNote(true);
         historyKey = key;
+        ClearSelection();
         viewerDay = "";
         viewerFind = "";
         viewerHighlight = null;
@@ -229,6 +230,7 @@ public sealed partial class Plugin
     private void ApplyViewerFilter()
     {
         if (viewer == null) return;
+        ClearSelection();
         IEnumerable<LogEntry> shown = viewerAll;
         if (viewerDay.Length > 0) shown = shown.Where(e => DateOf(e.Time) == viewerDay);
         if (viewerFind.Length > 0)
@@ -582,6 +584,13 @@ public sealed partial class Plugin
         else
         {
             DrawMessages(viewer);
+            if (ImGui.BeginPopupContextWindow("##historyContext"))
+            {
+                DrawTextMenuItems(viewer);
+                if (ImGui.Selectable("Copy shown messages")) CopyShown();
+                ImGui.EndPopup();
+            }
+
             // After opening or filtering, start at the newest message (or the top when newest comes first).
             if (viewerSnap > 0 && viewerJump <= 0)
             {

@@ -199,6 +199,7 @@ public sealed partial class Plugin
             if (convo.StickToBottom || convo.Messages.Count == 0) ImGui.SetScrollHereY(1f);
             if (ImGui.BeginPopupContextWindow($"##context{convo.Key}"))
             {
+                DrawTextMenuItems(convo);
                 if (ImGui.Selectable("Copy conversation")) ImGui.SetClipboardText(ConversationText(convo));
                 if (ImGui.Selectable("Clear this window (the log is kept)")) { convo.Messages.Clear(); convo.Heights.Clear(); }
                 if (ImGui.Selectable("View all history")) OpenHistory(convo.Key);
@@ -629,7 +630,10 @@ public sealed partial class Plugin
         var estimated = false;
         // While "Search this conversation" is filtering, a click on a message shows it again in the whole timeline.
         var clickable = ReferenceEquals(convo, viewer) && viewerFind.Length > 0 && ImGui.IsWindowHovered();
-        LogEntry? clicked = null;
+        CheckSelection(convo);
+        var clickedHere = ImGui.IsWindowHovered() && ImGui.IsMouseClicked(ImGuiMouseButton.Left);
+        if (clickedHere) textSel.HitThisFrame = false;
+        if (ImGui.IsWindowHovered() && ImGui.IsMouseClicked(ImGuiMouseButton.Right)) textSel.ContextLink = null;
         for (var i = first; i < count; i++)
         {
             var entry = convo.Messages[i];
@@ -672,7 +676,7 @@ public sealed partial class Plugin
 
             var before = ImGui.GetCursorPosY();
             var top = ImGui.GetCursorScreenPos();
-            DrawMessage(convo, entry, date, newDay, palette, settings);
+            DrawMessage(convo, i, entry, date, newDay, palette, settings);
             var measured = ImGui.GetCursorPosY() - before;
             convo.Heights[i] = measured;
             y += measured;
@@ -683,8 +687,7 @@ public sealed partial class Plugin
                 if (ImGui.IsMouseHoveringRect(min, max))
                 {
                     ImGui.GetWindowDrawList().AddRectFilled(min, max, Theme.U(Theme.A(Theme.Cyan, 0.10f)));
-                    ImGui.SetTooltip("Click to see this message in the whole conversation");
-                    if (ImGui.IsMouseClicked(ImGuiMouseButton.Left)) clicked = entry;
+                    if (!ImGui.IsMouseDown(ImGuiMouseButton.Left) || !textSel.Dragging) ImGui.SetTooltip("Click to see this message in the whole conversation");
                 }
             }
 
@@ -708,12 +711,12 @@ public sealed partial class Plugin
 
         if (skipped > 0f) ImGui.Dummy(new Vector2(1f, Math.Max(0f, skipped - palette.SpacingY)));
         if (xim) ImGui.PopStyleVar();
-        if (clicked != null) ShowInContext(clicked);
+        FinishTextInteraction(convo, ReferenceEquals(convo, viewer) && viewerFind.Length > 0, clickedHere);
 
         static Vector4 Pick(string hex, Vector4 fallback) => hex.Length == 0 ? fallback : Theme.FromHex(hex, fallback);
     }
 
-    private void DrawMessage(Conversation convo, LogEntry entry, string date, bool newDay, Palette p, MessengerSettings settings)
+    private void DrawMessage(Conversation convo, int index, LogEntry entry, string date, bool newDay, Palette p, MessengerSettings settings)
     {
         if (newDay)
         {
@@ -736,6 +739,9 @@ public sealed partial class Plugin
         if (p.Compact)
         {
             // 12:34:56 [Name] message
+            var rowLeft = ImGui.GetCursorScreenPos().X;
+            var rowTop = ImGui.GetCursorScreenPos().Y;
+            var rowWidth = ImGui.GetContentRegionAvail().X;
             if (clock.Length > 0)
             {
                 Colored(p.Generic, clock + " ");
@@ -748,11 +754,7 @@ public sealed partial class Plugin
             if (ImGui.IsItemHovered() && !entry.Mine) ImGui.SetTooltip(entry.Speaker);
             ImGui.SameLine(0f, 0f);
             Colored(textColor, "] "); ImGui.SameLine(0f, 0f);
-            ImGui.PushStyleColor(ImGuiCol.Text, textColor);
-            ImGui.PushTextWrapPos(0f);
-            ImGui.TextUnformatted(entry.Text);
-            ImGui.PopTextWrapPos();
-            ImGui.PopStyleColor();
+            DrawBody(convo, index, entry, textColor, true, rowLeft, rowWidth, ImGui.GetCursorScreenPos().X, rowTop);
             return;
         }
 
@@ -766,11 +768,8 @@ public sealed partial class Plugin
         }
 
         ImGui.Indent();
-        ImGui.PushStyleColor(ImGuiCol.Text, textColor);
-        ImGui.PushTextWrapPos(0f);
-        ImGui.TextUnformatted(entry.Text);
-        ImGui.PopTextWrapPos();
-        ImGui.PopStyleColor();
+        var bodyLeft = ImGui.GetCursorScreenPos().X;
+        DrawBody(convo, index, entry, textColor, false, bodyLeft, ImGui.GetContentRegionAvail().X, bodyLeft, top.Y);
         ImGui.Unindent();
 
         // A colored bar down the left side groups each message with its speaker.
