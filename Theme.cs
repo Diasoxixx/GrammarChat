@@ -22,7 +22,7 @@ internal static class Theme
     public static Vector4 Dim { get; private set; }
 
     // Surfaces.
-    private static Vector4 Background;
+    public static Vector4 Background;
     private static Vector4 WindowBg;
     private static Vector4 Panel;
     private static Vector4 Frame;

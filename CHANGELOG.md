@@ -1,3 +1,9 @@
+# 0.48.3
+- Messenger windows: suggestions, drafts and the status line wrap and show in full, instead of running off the right edge. When there are many, they scroll in their own space, so the messages and buttons stay in the window.
+- "Review changes" is now a button in the row under the message box (the eye), which leaves more room for messages.
+- In narrow windows Check and Draft reply keep their words; the other buttons become icons first. The two style menus fill the row, so their names are not cut off.
+- Wrapping is worked out again when the game or Dalamud changes its font, for messages and the message box.
+
 # 0.48.2
 - Messenger windows: the Check, Draft reply, Rewrite and Phrases buttons are redrawn as one matching row with icons, the same height as the menus below. A turning circle shows when a check or a draft is running. In a narrow window only the icons show; hover one to see what it does.
 

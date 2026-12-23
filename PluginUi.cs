@@ -15,7 +15,7 @@ public sealed partial class Plugin
         ImGui.SetNextWindowSize(new Vector2(640, 600), ImGuiCond.FirstUseEver);
         ImGui.SetNextWindowSizeConstraints(new Vector2(520, 420), new Vector2(float.MaxValue, float.MaxValue));
         using var theme = Theme.Push(); // Popped after End, so other plugins keep their own look.
-        if (ImGui.Begin("Grammar Chat v0.48.2###GrammarChatUi", ref open))
+        if (ImGui.Begin("Grammar Chat v0.48.3###GrammarChatUi", ref open))
         {
             DrawBanner();
             if (config.UseAi && !Ai.Ready(config))

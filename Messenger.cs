@@ -112,6 +112,9 @@ public sealed partial class Plugin
         /// <summary>How tall the message box is: one line, growing as the text wraps.</summary>
         public float InputHeight;
         public bool FocusInput;
+        /// <summary>The room the suggestions and draft take this frame, and whether they scroll inside it.</summary>
+        public float SuggestHeight;
+        public bool SuggestScrolls;
         public string? PendingText;
 
         // Grammar and replies.

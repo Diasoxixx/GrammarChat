@@ -33,7 +33,7 @@ public sealed partial class Plugin
     private bool copyWasDown;
 
     private static readonly Regex LinkPattern = new(@"(?:https?://|www\.)[^\s<>""]+", RegexOptions.Compiled | RegexOptions.IgnoreCase);
-    private static readonly Dictionary<(string Text, int First, int Width, int Size), TextLine[]> WrapCache = new();
+    private static readonly Dictionary<(string Text, int First, int Width, int Size, int Font), TextLine[]> WrapCache = new();
     private static readonly TextLine[] EmptyLines = [new TextLine(0, 0)];
 
     // ---------------------------------------------------------------- Links
@@ -88,7 +88,7 @@ public sealed partial class Plugin
     private static TextLine[] WrapText(string text, float firstWidth, float width)
     {
         if (text.Length == 0) return EmptyLines;
-        var key = (text, (int)MathF.Round(firstWidth), (int)MathF.Round(width), (int)MathF.Round(ImGui.GetFontSize() * 10f));
+        var key = (text, (int)MathF.Round(firstWidth), (int)MathF.Round(width), (int)MathF.Round(ImGui.GetFontSize() * 10f), (int)MathF.Round(ImGui.CalcTextSize(FontProbe).X * 10f));
         if (WrapCache.TryGetValue(key, out var cached)) return cached;
         if (WrapCache.Count > 1500) WrapCache.Clear();
 

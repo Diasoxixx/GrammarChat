@@ -173,10 +173,11 @@ public sealed partial class Plugin
         var valid = convo.Check.For == convo.Input;
         var options = valid ? convo.Check.Options.Count : 0;
         var status = convo.Status.Length > 0 ? convo.Status : valid ? convo.Check.Status : "";
-        // Suggestions, a status line, the draft, then the message row and two toolbar rows.
-        var rows = 3 + options + (status.Length > 0 ? 1 : 0) + (convo.Draft != null ? 1 : 0);
-        // The "Review changes" button, and its panel while it is open.
-        if (options > 0 && config.ReviewChanges) rows += convo.ReviewOpen ? 1 + ReviewRows : 1;
+        // The message row and two toolbar rows, plus whatever shows above them: suggestions, the draft and a status line.
+        // Those wrap, so their height is worked out from their text.
+        var below = row * 3 + StatusHeight(status);
+        // The "Review changes" panel, while it is open.
+        if (options > 0 && config.ReviewChanges && convo.ReviewOpen) below += row * ReviewRows;
         // A note you keep on this contact (edited in the history browser) shows above the messages.
         var note = NoteFor(convo.Key);
         if (note.Length > 0)
@@ -192,7 +193,8 @@ public sealed partial class Plugin
         // The message box grows downward as the text wraps, and the message list gives up that room.
         convo.InputHeight = InputHeightFor(convo);
         var extra = Math.Max(0f, convo.InputHeight - ImGui.GetFrameHeight());
-        if (ImGui.BeginChild($"##messages{convo.Key}", new Vector2(0, -(row * rows + 2f + extra)), !settings.XimStyle))
+        below += SuggestionsHeight(convo, options, below + extra);
+        if (ImGui.BeginChild($"##messages{convo.Key}", new Vector2(0, -(below + 2f + extra)), !settings.XimStyle))
         {
             ImGui.SetWindowFontScale(settings.FontScale);
             convo.StickToBottom = ImGui.GetScrollY() >= ImGui.GetScrollMaxY() - 4f;
@@ -228,14 +230,19 @@ public sealed partial class Plugin
     // How wide each word is, so wrapping does not measure the same words again on every frame while you type.
     private static readonly Dictionary<string, float> wordWidths = new();
     private static float measuredFontSize;
+    private static float measuredProbe;
+    private const string FontProbe = "The quick brown fox 0123";
 
     private static float MeasureWord(ReadOnlySpan<byte> utf8)
     {
         var size = ImGui.GetFontSize();
-        if (size != measuredFontSize || wordWidths.Count > 4000)
+        // The font can change without its size changing (while the game starts, or when Dalamud rebuilds its fonts).
+        var probe = ImGui.CalcTextSize(FontProbe).X;
+        if (size != measuredFontSize || probe != measuredProbe || wordWidths.Count > 4000)
         {
             wordWidths.Clear();
             measuredFontSize = size;
+            measuredProbe = probe;
         }
 
         var word = Encoding.UTF8.GetString(utf8);
@@ -274,13 +281,6 @@ public sealed partial class Plugin
     private void DrawReviewPanel(Conversation convo)
     {
         var key = convo.Key;
-        if (ImGui.SmallButton(convo.ReviewOpen ? $"Hide changes##hide{key}" : $"Review changes##show{key}"))
-        {
-            convo.ReviewOpen = !convo.ReviewOpen;
-            convo.Review = null;
-        }
-
-        if (ImGui.IsItemHovered()) ImGui.SetTooltip("See exactly what the suggestion changes, and take the changes one by one");
         if (!convo.ReviewOpen) return;
 
         var options = convo.Check.Options;
@@ -303,36 +303,109 @@ public sealed partial class Plugin
         ImGui.EndChild();
     }
 
+    // ---- Suggestions above the message box: shown in full, wrapped to the window ----
+
+    private const float ChipPadY = 5f;
+
+    private static float ChipHeight(string text, float width) =>
+        WrapText(text, width - ToolPad * 2, width - ToolPad * 2).Length * ImGui.GetTextLineHeight() + ChipPadY * 2;
+
+    private IEnumerable<string> ChipTexts(Conversation convo, int options)
+    {
+        for (var i = 0; i < options; i++) yield return PickPrefix(i) + convo.Check.Options[i];
+        if (convo.Draft is { } draft) yield return "Draft: " + draft;
+    }
+
+    /// <summary>The room suggestions take, and whether they need to scroll: they never push the messages out of the window.</summary>
+    private (float Height, bool Scrolls) SuggestionsRoom(Conversation convo, int options, float width, float most)
+    {
+        var gap = ImGui.GetStyle().ItemSpacing.Y;
+        var height = ChipTexts(convo, options).Sum(t => ChipHeight(t, width) + gap) - gap;
+        return height <= most ? (Math.Max(0f, height), false) : (most, true);
+    }
+
+    /// <param name="taken">What the rest below the messages needs. Suggestions get what is left, less a few lines of messages.</param>
+    private float SuggestionsHeight(Conversation convo, int options, float taken)
+    {
+        if (options == 0 && convo.Draft == null) { convo.SuggestHeight = 0f; return 0f; }
+        var room = ImGui.GetContentRegionAvail();
+        (convo.SuggestHeight, convo.SuggestScrolls) = SuggestionsRoom(convo, options, room.X,
+            MathF.Floor(Math.Max(ImGui.GetFrameHeight() * 1.5f, room.Y - taken - ImGui.GetTextLineHeight() * 4f)));
+        return convo.SuggestHeight + ImGui.GetStyle().ItemSpacing.Y;
+    }
+
+    private static float StatusHeight(string status) => status.Length == 0 ? 0f
+        : ImGui.CalcTextSize(status, false, ImGui.GetContentRegionAvail().X).Y + ImGui.GetStyle().ItemSpacing.Y;
+
+    private void DrawSuggestions(Conversation convo, int options)
+    {
+        if (convo.SuggestHeight <= 0f) return;
+        ImGui.PushStyleColor(ImGuiCol.ChildBg, Vector4.Zero);
+        var visible = ImGui.BeginChild($"##suggest{convo.Key}", new Vector2(0, convo.SuggestHeight), false,
+            convo.SuggestScrolls ? ImGuiWindowFlags.None : ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoScrollWithMouse);
+        ImGui.PopStyleColor();
+        if (visible)
+        {
+            var width = ImGui.GetContentRegionAvail().X;
+            var index = 0;
+            foreach (var text in ChipTexts(convo, options).ToArray())
+            {
+                if (WrappedChip($"##chip{index}", text, width))
+                {
+                    if (index < options) SetMessengerText(convo, convo.Check.Options[index]);
+                    else if (convo.Draft is { } draft)
+                    {
+                        SetMessengerText(convo, draft);
+                        convo.Draft = null;
+                    }
+                }
+
+                index++;
+            }
+        }
+
+        ImGui.EndChild();
+    }
+
+    /// <summary>A suggestion button that shows all of its text, on as many lines as it needs.</summary>
+    private static bool WrappedChip(string id, string text, float width)
+    {
+        var lines = WrapText(text, width - ToolPad * 2, width - ToolPad * 2);
+        var line = ImGui.GetTextLineHeight();
+        // A short one is only as wide as its text.
+        var wide = lines.Length > 1 ? width : Math.Min(width, ImGui.CalcTextSize(text).X + ToolPad * 2);
+        var size = new Vector2(wide, lines.Length * line + ChipPadY * 2);
+        var pos = ImGui.GetCursorScreenPos();
+        var clicked = ImGui.InvisibleButton(id, size);
+        var hovered = ImGui.IsItemHovered();
+        var fill = ImGui.IsItemActive() ? Theme.Mix(Theme.Background, Theme.Violet, 0.82f)
+            : hovered ? Theme.Mix(Theme.Background, Theme.Violet, 0.58f) : Theme.Mix(Theme.Background, Theme.Blue, 0.30f);
+        var dl = ImGui.GetWindowDrawList();
+        dl.AddRectFilled(pos, pos + size, Theme.U(fill), 6f, ImDrawFlags.None);
+        dl.AddRect(pos, pos + size, Theme.U(Theme.A(Theme.Cyan, hovered ? 0.95f : 0.55f)), 6f, ImDrawFlags.None, 1f);
+        for (var i = 0; i < lines.Length; i++)
+        {
+            if (lines[i].Length == 0) continue;
+            dl.AddText(pos + new Vector2(ToolPad, ChipPadY + i * line), Theme.U(Theme.Bright), text.Substring(lines[i].Start, lines[i].Length));
+        }
+
+        return clicked;
+    }
+
     private void DrawMessageBox(Conversation convo, bool valid, string status)
     {
         // Grammar suggestions. Clicking one leaves the box, so the suggestion shortcuts pick without leaving.
         if (valid)
         {
-            for (var i = 0; i < convo.Check.Options.Count; i++)
-            {
-                var option = convo.Check.Options[i];
-                if (Theme.Chip($"{PickPrefix(i)}{Short(option)}##opt{i}")) SetMessengerText(convo, option);
-                if (ImGui.IsItemHovered()) ImGui.SetTooltip(option);
-            }
-
+            DrawSuggestions(convo, convo.Check.Options.Count);
             if (convo.Check.Options.Count > 0 && config.ReviewChanges) DrawReviewPanel(convo);
         }
-
-        if (convo.Draft is { } draft)
-        {
-            if (Theme.Chip($"Draft: {Short(draft)}##draft"))
-            {
-                SetMessengerText(convo, draft);
-                convo.Draft = null;
-            }
-
-            if (ImGui.IsItemHovered()) ImGui.SetTooltip(draft);
-        }
+        else DrawSuggestions(convo, 0);
 
         if (status.Length > 0)
         {
             ImGui.PushStyleColor(ImGuiCol.Text, Theme.Dim);
-            ImGui.TextUnformatted(status);
+            ImGui.TextWrapped(status);
             ImGui.PopStyleColor();
         }
 
@@ -387,7 +460,6 @@ public sealed partial class Plugin
     /// </summary>
     private bool ToolButton(string id, FontAwesomeIcon icon, string label, string tooltip, bool wide, bool busy = false, bool main = false)
     {
-        const float gap = 6f;
         var style = ImGui.GetStyle();
         var glyph = icon.ToIconString();
         ImGui.PushFont(UiBuilder.IconFont);
@@ -422,7 +494,7 @@ public sealed partial class Plugin
         dl.AddRectFilled(pos, pos + size, fill, rounding, ImDrawFlags.None);
         dl.AddRect(pos, pos + size, edge, rounding, ImDrawFlags.None, 1f);
 
-        var left = wide ? pos.X + style.FramePadding.X : pos.X + (size.X - slot) / 2f;
+        var left = wide ? pos.X + ToolPad : pos.X + (size.X - slot) / 2f;
         if (busy)
         {
             var center = new Vector2(left + slot / 2f, pos.Y + size.Y / 2f);
@@ -437,23 +509,31 @@ public sealed partial class Plugin
             ImGui.PopFont();
         }
 
-        if (wide) dl.AddText(new Vector2(left + slot + gap, MathF.Round(pos.Y + (size.Y - ImGui.GetTextLineHeight()) / 2f)), text, label);
+        if (wide) dl.AddText(new Vector2(left + slot + ToolGap, MathF.Round(pos.Y + (size.Y - ImGui.GetTextLineHeight()) / 2f)), text, label);
         return clicked;
     }
+
+    private const float ToolPad = 7f;
+    private const float ToolGap = 4f;
 
     /// <summary>Every icon gets the same room, so the words line up the same way in each button.</summary>
     private static float ToolIconWidth() => MathF.Round(ImGui.GetFontSize() * 1.15f);
 
     private static float ToolWidth(string label, bool wide) => MathF.Round(
-        ToolIconWidth() + ImGui.GetStyle().FramePadding.X * 2 + (wide ? 6f + ImGui.CalcTextSize(label).X : 0f));
+        ToolIconWidth() + ToolPad * 2 + (wide ? ToolGap + ImGui.CalcTextSize(label).X : 0f));
 
     private void DrawToolbar(Conversation convo)
     {
-        const float between = 6f;
+        const float between = 5f;
         var phrases = QuickPhraseList();
-        var needed = ToolWidth("Check", true) + ToolWidth("Draft reply", true) + ToolWidth("Rewrite", true) + between * 2
-                     + (phrases.Length > 0 ? ToolWidth("Phrases", true) + between : 0f);
-        var wide = needed <= ImGui.GetContentRegionAvail().X;
+        var review = convo.Check.For == convo.Input && convo.Check.Options.Count > 0 && config.ReviewChanges;
+        var main = ToolWidth("Check", true) + ToolWidth("Draft reply", true);
+        string[] others = [.. phrases.Length > 0 ? ["Rewrite", "Phrases"] : new[] { "Rewrite" }, .. review ? ["Changes"] : Array.Empty<string>()];
+        var gaps = between * (1 + others.Length);
+        var space = ImGui.GetContentRegionAvail().X;
+        // Not enough room: the lesser buttons drop their words first, then the main ones.
+        var words = main + gaps + others.Sum(o => ToolWidth(o, true)) <= space;
+        var wide = words || main + gaps + others.Sum(o => ToolWidth(o, false)) <= space;
 
         if (ToolButton("##check", FontAwesomeIcon.SpellCheck, "Check", $"Check grammar ({KeyLabel(HotkeyAction.Check)})", wide, convo.Check.Busy, main: true))
             StartMessengerCheck(convo);
@@ -463,7 +543,7 @@ public sealed partial class Plugin
             AskOrDraft(convo);
 
         ImGui.SameLine(0f, between);
-        if (ToolButton("##rewrite", FontAwesomeIcon.PencilAlt, "Rewrite", "Rewrite or translate what you typed (needs the AI)", wide))
+        if (ToolButton("##rewrite", FontAwesomeIcon.PencilAlt, "Rewrite", "Rewrite or translate what you typed (needs the AI)", words))
             ImGui.OpenPopup("##rewriteMenu");
         if (ImGui.BeginPopup("##rewriteMenu"))
         {
@@ -484,7 +564,7 @@ public sealed partial class Plugin
         if (phrases.Length > 0)
         {
             ImGui.SameLine(0f, between);
-            if (ToolButton("##phrases", FontAwesomeIcon.CommentDots, "Phrases", "Add a quick phrase (edit them in the Messenger tab)", wide))
+            if (ToolButton("##phrases", FontAwesomeIcon.CommentDots, "Phrases", "Add a quick phrase (edit them in the Messenger tab)", words))
                 ImGui.OpenPopup("##phrasesMenu");
             if (ImGui.BeginPopup("##phrasesMenu"))
             {
@@ -497,8 +577,24 @@ public sealed partial class Plugin
             }
         }
 
+        if (review)
+        {
+            ImGui.SameLine(0f, between);
+            if (ToolButton("##reviewChanges", convo.ReviewOpen ? FontAwesomeIcon.EyeSlash : FontAwesomeIcon.Eye, "Changes",
+                    "Review changes: see exactly what a suggestion changes, and take the changes one by one", words))
+            {
+                convo.ReviewOpen = !convo.ReviewOpen;
+                convo.Review = null;
+            }
+        }
+
         // Second row: writing style, and how much of the message is used once it gets long.
-        ImGui.SetNextItemWidth(120);
+        // The two menus share the row; once the message gets long, its size shows at the end.
+        var used = Encoding.UTF8.GetByteCount(convo.Input);
+        var limit = MessageLimit(convo);
+        var count = used * 10 >= limit * 6 ? $"{used}/{limit}" : "";
+        var menus = ImGui.GetContentRegionAvail().X - between - (count.Length > 0 ? ImGui.CalcTextSize(count).X + between : 0f);
+        ImGui.SetNextItemWidth(MathF.Floor(menus * 0.5f));
         if (ImGui.BeginCombo("##style", config.ActivePreset))
         {
             foreach (var name in config.Presets.Select(p => p.Name).ToList())
@@ -513,16 +609,14 @@ public sealed partial class Plugin
 
         if (ImGui.IsItemHovered()) ImGui.SetTooltip("Writing style (grammar fixes and rewrites)");
 
-        ImGui.SameLine();
-        ReplyStyleCombo("##replystyle", "Reply: ", 170);
+        ImGui.SameLine(0f, between);
+        ReplyStyleCombo("##replystyle", "Reply: ", MathF.Floor(menus * 0.5f));
         if (ImGui.IsItemHovered()) ImGui.SetTooltip("The prompt drafted replies use: a reply style, or one of your Grammar styles");
 
-        var used = Encoding.UTF8.GetByteCount(convo.Input);
-        var limit = MessageLimit(convo);
-        if (used * 10 >= limit * 6)
+        if (count.Length > 0)
         {
-            ImGui.SameLine();
-            Colored(used >= limit ? Theme.Magenta : Theme.Dim, $"{used}/{limit}");
+            ImGui.SameLine(0f, between);
+            Colored(used >= limit ? Theme.Magenta : Theme.Dim, count);
             if (ImGui.IsItemHovered()) ImGui.SetTooltip("Bytes used of what fits in one chat message");
         }
     }
@@ -676,7 +770,7 @@ public sealed partial class Plugin
         var width = ImGui.GetContentRegionAvail().X;
 
         // What a message looks like depends on all of this. If any of it changes, every height is worked out again.
-        var layout = HashCode.Combine(MathF.Round(width), settings.FontScale, settings.Compact, settings.ShowTimestamps,
+        var layout = HashCode.Combine(MathF.Round(width), ImGui.CalcTextSize(FontProbe).X, settings.FontScale, settings.Compact, settings.ShowTimestamps,
             HashCode.Combine(settings.ShowSeconds, settings.TwentyFourHour, settings.XimStyle, settings.LineSpacing, settings.DaySeparators, palette.MyName));
         if (layout != convo.LayoutKey)
         {
