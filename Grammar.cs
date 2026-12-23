@@ -7,14 +7,15 @@ namespace GrammarChat;
 public sealed record Fix(int Offset, int Length, string Replacement);
 /// <summary>Options holds only versions that differ from Original.</summary>
 /// <param name="Note">Something to tell you about the check, such as suggestions that were hidden.</param>
-public sealed record Result(string Original, IReadOnlyList<string> Options, string Note = "");
+/// <param name="Correct">The AI found nothing to fix; the options are only other ways to say it.</param>
+public sealed record Result(string Original, IReadOnlyList<string> Options, string Note = "", bool Correct = false);
 
 public static class Grammar
 {
     // Chat commands whose text is a message. Other slash commands are left alone.
     private static readonly Regex ChatPrefix = new(
         @"^(/(?:tell|t)\s+(?:<\w+>|\S+\s+\S+@\S+|\S+\s+\S+)\s+" +
-        @"|/(?:say|s|yell|y|shout|sh|party|p|alliance|a|freecompany|fc|reply|r|novice|n|beginner|b|pvpteam|pt|(?:cwlinkshell|cwl|linkshell|l)[1-8])\s+)",
+        @"|/(?:say|s|yell|y|shout|sh|party|p|alliance|a|freecompany|fc|reply|r|novice|n|beginner|b|pvpteam|pt|emote|em|(?:cwlinkshell|cwl|linkshell|l)[1-8])\s+)",
         RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
     /// <summary>Splits "/p hello" into ("/p ", "hello"). Returns null for non-chat commands.</summary>

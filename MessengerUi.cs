@@ -196,11 +196,13 @@ public sealed partial class Plugin
             ImGui.SetWindowFontScale(settings.FontScale);
             convo.StickToBottom = ImGui.GetScrollY() >= ImGui.GetScrollMaxY() - 4f;
             DrawMessages(convo);
-            if (convo.StickToBottom || convo.Messages.Count == 0) ImGui.SetScrollHereY(1f);
+            // Not while you drag over text, or selecting upwards would keep jumping back down.
+            var selecting = textSel.Dragging && textSel.Convo == convo;
+            if ((convo.StickToBottom && !selecting) || convo.Messages.Count == 0) ImGui.SetScrollHereY(1f);
             if (ImGui.BeginPopupContextWindow($"##context{convo.Key}"))
             {
                 DrawTextMenuItems(convo);
-                if (ImGui.Selectable("Copy conversation")) ImGui.SetClipboardText(ConversationText(convo));
+                if (ImGui.Selectable("Copy conversation")) CopyText(ConversationText(convo));
                 if (ImGui.Selectable("Clear this window (the log is kept)")) { convo.Messages.Clear(); convo.Heights.Clear(); }
                 if (ImGui.Selectable("View all history")) OpenHistory(convo.Key);
                 if (ImGui.Selectable(NoteFor(convo.Key).Length > 0 ? "Edit the note on this contact" : "Add a note to this contact")) OpenHistory(convo.Key);
@@ -552,7 +554,7 @@ public sealed partial class Plugin
     /// <summary>Checks after you stop typing, when live checks are on in the Grammar settings.</summary>
     private void LiveCheck(Conversation convo)
     {
-        if (!LiveChecksOn || convo.Check.Busy || !convo.InputActive) return;
+        if (!LiveChecksOn || !convo.InputActive) return;
         var now = Environment.TickCount64;
         if (convo.Input != convo.LastSeen)
         {

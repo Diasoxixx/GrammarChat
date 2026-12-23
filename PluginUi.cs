@@ -15,7 +15,7 @@ public sealed partial class Plugin
         ImGui.SetNextWindowSize(new Vector2(640, 600), ImGuiCond.FirstUseEver);
         ImGui.SetNextWindowSizeConstraints(new Vector2(520, 420), new Vector2(float.MaxValue, float.MaxValue));
         using var theme = Theme.Push(); // Popped after End, so other plugins keep their own look.
-        if (ImGui.Begin("Grammar Chat v0.48.0###GrammarChatUi", ref open))
+        if (ImGui.Begin("Grammar Chat v0.48.1###GrammarChatUi", ref open))
         {
             DrawBanner();
             if (config.UseAi && !Ai.Ready(config))
@@ -124,7 +124,7 @@ public sealed partial class Plugin
                 for (var i = 0; i < r.Options.Count; i++)
                 {
                     Theme.Notice(Theme.Violet, r.Options[i]);
-                    if (Theme.PrimaryButton($"Copy##{i}")) ImGui.SetClipboardText(prefix + r.Options[i]);
+                    if (Theme.PrimaryButton($"Copy##{i}")) CopyText(prefix + r.Options[i]);
                 }
             }
         }
@@ -406,7 +406,7 @@ public sealed partial class Plugin
         }
 
         ImGui.SameLine();
-        if (ImGui.Button("Copy folder path")) ImGui.SetClipboardText(history.Folder);
+        if (ImGui.Button("Copy folder path")) CopyText(history.Folder);
         return changed;
     }
 

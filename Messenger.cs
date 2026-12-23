@@ -116,6 +116,9 @@ public sealed partial class Plugin
 
         // Grammar and replies.
         public ImCheck Check = ImCheck.None;
+        public CancellationTokenSource? CheckCancel;
+        /// <summary>The running check is a live one, which says nothing when all is well.</summary>
+        public bool CheckQuiet;
         public string LastSeen = "";
         public string LastChecked = "";
         public long ChangedAt;
@@ -342,6 +345,7 @@ public sealed partial class Plugin
         convo.Recalled = null;
         convo.Input = "";
         convo.PendingText = ""; // An active box keeps its own copy, so it is cleared through its callback.
+        convo.CheckCancel?.Cancel();
         convo.Check = ImCheck.None;
         convo.Draft = null;
         convo.Status = "";
@@ -366,7 +370,15 @@ public sealed partial class Plugin
 
     private void StartMessengerCheck(Conversation convo, bool quiet = false)
     {
-        if (convo.Check.Busy) return;
+        if (convo.Check.Busy && convo.Check.For == convo.Input)
+        {
+            // Already on its way. Pressing the shortcut during a live check makes it say what it found.
+            if (!quiet) convo.CheckQuiet = false;
+            return;
+        }
+
+        convo.CheckCancel?.Cancel(); // The text changed since, so the old answer is no use.
+        convo.CheckQuiet = quiet;
         var input = convo.Input;
         convo.LastChecked = input;
         if (Grammar.Split(input) is not { } parts || string.IsNullOrWhiteSpace(parts.Body))
@@ -376,18 +388,26 @@ public sealed partial class Plugin
         }
 
         convo.Check = new ImCheck(input, [], "Checking...", true);
+        var cancel = convo.CheckCancel = CancellationTokenSource.CreateLinkedTokenSource(unload.Token);
         _ = Task.Run(async () =>
         {
             try
             {
                 var checkedText = config.UseAi
-                    ? await Ai.CheckAsync(http, config, parts.Body, unload.Token)
-                    : await Grammar.CheckAsync(http, config, parts.Body, unload.Token);
+                    ? await Ai.CheckAsync(http, config, parts.Body, cancel.Token)
+                    : await Grammar.CheckAsync(http, config, parts.Body, cancel.Token);
+                if (cancel.IsCancellationRequested) return;
+                // A live check has nothing to say about a message that is fine.
+                if (convo.CheckQuiet && checkedText.Correct) checkedText = checkedText with { Options = [], Note = "" };
                 var status = checkedText.Options.Count > 0 ? PickHint() + (checkedText.Note.Length > 0 ? " " + checkedText.Note : "")
-                    : quiet ? "" : checkedText.Note.Length > 0 ? checkedText.Note : "No problems found.";
+                    : convo.CheckQuiet ? "" : checkedText.Note.Length > 0 ? checkedText.Note : "No problems found.";
                 convo.Check = new ImCheck(input, checkedText.Options, status, false);
             }
-            catch (Exception e) when (!unload.IsCancellationRequested)
+            catch (Exception) when (cancel.IsCancellationRequested)
+            {
+                // Replaced by a newer check, sent, or the plugin is closing.
+            }
+            catch (Exception e)
             {
                 Log.Warning(e, "Grammar check failed");
                 convo.Check = new ImCheck(input, [], $"Check failed: {e.Message}", false);
@@ -427,12 +447,13 @@ public sealed partial class Plugin
     {
         var current = convo.Input.TrimEnd();
         SetMessengerText(convo, current.Length == 0 ? phrase : $"{current} {phrase}");
+        convo.LastChecked = "";
     }
 
     /// <summary>Asks the AI to rewrite or translate what is in the box. The results come back as options, like a grammar check.</summary>
     private void StartMessengerRewrite(Conversation convo, string instruction)
     {
-        if (convo.Check.Busy) return;
+        if (convo.Check.Busy && convo.Check.For == convo.Input) return;
         var input = convo.Input;
         if (Grammar.Split(input) is not { } parts || string.IsNullOrWhiteSpace(parts.Body))
         {
@@ -448,16 +469,23 @@ public sealed partial class Plugin
 
         convo.Status = "";
         convo.LastChecked = input;
+        convo.CheckCancel?.Cancel();
+        var cancel = convo.CheckCancel = CancellationTokenSource.CreateLinkedTokenSource(unload.Token);
         convo.Check = new ImCheck(input, [], "Rewriting...", true);
         _ = Task.Run(async () =>
         {
             try
             {
-                var rewritten = await Ai.RewriteAsync(http, config, instruction, parts.Body, unload.Token);
+                var rewritten = await Ai.RewriteAsync(http, config, instruction, parts.Body, cancel.Token);
+                if (cancel.IsCancellationRequested) return;
                 var status = rewritten.Options.Count > 0 ? PickHint() : "Nothing to change.";
                 convo.Check = new ImCheck(input, rewritten.Options, status, false);
             }
-            catch (Exception e) when (!unload.IsCancellationRequested)
+            catch (Exception) when (cancel.IsCancellationRequested)
+            {
+                // Replaced by a newer check, sent, or the plugin is closing.
+            }
+            catch (Exception e)
             {
                 Log.Warning(e, "Rewrite failed");
                 convo.Check = new ImCheck(input, [], $"Rewrite failed: {e.Message}", false);
@@ -470,6 +498,7 @@ public sealed partial class Plugin
     {
         if (Encoding.UTF8.GetByteCount(text) > MessageLimit(convo)) { convo.Status = "That one is too long for chat."; return; }
         convo.PendingText = text;
+        convo.LastChecked = text; // A suggestion you picked, a draft or an old message: no live check needed.
         convo.FocusInput = true;
         convo.Status = "";
     }
@@ -501,7 +530,7 @@ public sealed partial class Plugin
         {
             try
             {
-                var reply = await Ai.ReplyAsync(http, config, request, unload.Token);
+                var reply = await Ai.ReplyAsync(http, config, request, MessageLimit(convo), unload.Token);
                 await Framework.RunOnFrameworkThread(() =>
                 {
                     // You answered while the model was working.

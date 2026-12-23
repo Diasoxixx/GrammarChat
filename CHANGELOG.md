@@ -1,3 +1,17 @@
+# 0.48.1
+Nothing new to learn: this version makes what is already there work better.
+- Grammar checks: if your message is already correct, the AI's suggestions say so ("Already correct. Other ways to say it"). Live checks stay quiet then.
+- Suggestions no longer show the AI's introductions, labels, quotes or thinking as if they were your message. This mostly helps local models.
+- Changed your text while a check was running? Press the shortcut again and the new text is checked right away; before, nothing happened. Pressing it during a live check shows that check instead of paying for a second one.
+- Picking a suggestion in the messenger no longer sets off another live check of it.
+- Drafted replies are told how long they may be. One that is still too long is shortened at a sentence instead of being thrown away.
+- Replies drafted from the chat bar also use the messenger's saved tells.
+- Every copy button now waits quietly for a busy clipboard, so none of them can show "Some other application is using the clipboard".
+- Clearer errors: the service's own message instead of raw data, and a plain note when the AI on your PC isn't running. Short outages at more services get the automatic second try.
+- Text selection: dragging upwards from the newest message scrolls properly, and Ctrl+C works whether or not a text box was used before.
+- History browser: a message arriving while you read no longer throws you to the end.
+- /em messages can be checked too.
+
 # 0.48.0
 - Tell windows, party/channel windows and the history browser: you can select the text of messages by dragging (across several messages too), copy it with Ctrl+C or right-click > Copy selected text, and click web links (http, https and www.) to open them in your browser. Right-click a link for Open link or Copy link. Hover a link to see where it goes.
 - In the history browser, with "Search this conversation" on, a plain click on a message still jumps to it in the whole conversation; dragging selects text instead.

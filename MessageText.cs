@@ -30,6 +30,7 @@ public sealed partial class Plugin
     }
 
     private readonly TextSelection textSel = new();
+    private bool copyWasDown;
 
     private static readonly Regex LinkPattern = new(@"(?:https?://|www\.)[^\s<>""]+", RegexOptions.Compiled | RegexOptions.IgnoreCase);
     private static readonly Dictionary<(string Text, int First, int Width, int Size), TextLine[]> WrapCache = new();
@@ -244,7 +245,14 @@ public sealed partial class Plugin
     private static void CopyText(string text)
     {
         if (text.Length == 0) return;
-        if (!WinClipboard.TrySetText(text)) ImGui.SetClipboardText(text);
+        // Another program can hold the clipboard for a moment, so try a few times before giving up quietly.
+        for (var tries = 0; tries < 8; tries++)
+        {
+            if (WinClipboard.TrySetText(text)) return;
+            Thread.Sleep(4);
+        }
+
+        Log.Warning("Could not copy: another program is using the clipboard.");
     }
 
     /// <summary>Entries for the right-click menu: open or copy the link under the mouse, and copy the selected text.</summary>
@@ -278,10 +286,12 @@ public sealed partial class Plugin
         if (clickedHere && !s.HitThisFrame) ClearSelection();
 
         // Ctrl+C, unless a text box is being typed in.
-        var io = ImGui.GetIO();
-        if (HasSelection(convo) && io.KeyCtrl && !io.WantTextInput && ImGui.IsKeyPressed(ImGuiKey.C, false)
+        // Read from Windows, like the other shortcuts: the game keeps keys to itself while no text box is active.
+        var copyDown = KeyDown(Keys.Control) && KeyDown(0x43);
+        if (copyDown && !copyWasDown && HasSelection(convo) && !ImGui.GetIO().WantTextInput && GameFocused()
             && ImGui.IsWindowFocused(ImGuiFocusedFlags.RootAndChildWindows))
             CopyText(SelectedText(convo));
+        copyWasDown = copyDown;
 
         if (!s.Dragging) return;
 

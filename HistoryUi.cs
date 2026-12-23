@@ -31,6 +31,7 @@ public sealed partial class Plugin
     private string viewerDay = "";
     private string viewerFind = "";
     private int viewerSnap;
+    private bool viewerAtEnd = true;
     /// <summary>The message a search result pointed at. It is highlighted, and the list scrolls to it once.</summary>
     private LogEntry? viewerHighlight;
     private int viewerJump;
@@ -221,9 +222,29 @@ public sealed partial class Plugin
         if (viewerHighlight != null) viewerHighlight = viewerAll.FirstOrDefault(e => e == viewerHighlight);
         viewerDays = viewerAll.GroupBy(e => DateOf(e.Time)).Select(g => (g.Key, g.Count())).OrderBy(d => d.Key, StringComparer.Ordinal).ToList();
         if (viewerDay.Length > 0 && viewerDays.All(d => d.Date != viewerDay)) viewerDay = "";
-        viewer = new Conversation(historyKey, ChatChannel.ByKey(historyKey));
+        if (viewer?.Key != historyKey) viewer = new Conversation(historyKey, ChatChannel.ByKey(historyKey));
         ApplyViewerFilter();
         viewerSnap = 3;
+    }
+
+    /// <summary>A message arrived while you are reading: add it without losing your place, unless you were at the end.</summary>
+    private void RefreshViewer()
+    {
+        var before = viewer?.Messages.ToList() ?? [];
+        var heights = viewer?.Heights.ToList() ?? [];
+        ReloadViewer();
+        if (viewer == null) return;
+        if (!viewerAtEnd) viewerSnap = 0;
+
+        // Keep the heights already worked out, so the scroll position still means the same message.
+        var added = viewer.Messages.Count - before.Count;
+        if (added < 0 || heights.Count != before.Count) return;
+        var newestFirst = config.Messenger.HistoryNewestFirst;
+        if (!viewer.Messages.Skip(newestFirst ? added : 0).Take(before.Count).SequenceEqual(before)) return;
+        var room = Enumerable.Repeat(-1f, added);
+        viewer.Heights.AddRange(newestFirst ? room.Concat(heights) : heights.Concat(room));
+        // The old first message may have shown the day above it, which now sits higher up.
+        if (newestFirst && added > 0 && viewer.Heights.Count > added) viewer.Heights[added] = -1f;
     }
 
     /// <summary>Works out which messages the viewer shows: one day, or lines containing the search text, in the order you chose.</summary>
@@ -505,7 +526,7 @@ public sealed partial class Plugin
         }
 
         // A message arrived while this is open: read the log again.
-        if (history.Count(historyKey) != viewerLines) ReloadViewer();
+        if (history.Count(historyKey) != viewerLines) RefreshViewer();
         if (viewer == null) return;
 
         var summary = contacts.FirstOrDefault(c => c.Player == historyKey);
@@ -583,6 +604,7 @@ public sealed partial class Plugin
         }
         else
         {
+            viewerAtEnd = settings.HistoryNewestFirst ? ImGui.GetScrollY() <= 4f : ImGui.GetScrollY() >= ImGui.GetScrollMaxY() - 4f;
             DrawMessages(viewer);
             if (ImGui.BeginPopupContextWindow("##historyContext"))
             {
@@ -653,7 +675,7 @@ public sealed partial class Plugin
     {
         if (historyKey == null) return;
         var entries = ShownOldestFirst().ToList();
-        ImGui.SetClipboardText(FormatConversation(ContactLabel(historyKey), entries));
+        CopyText(FormatConversation(ContactLabel(historyKey), entries));
         historyStatus = $"Copied {entries.Count:N0} messages.";
         exportedPath = null;
     }

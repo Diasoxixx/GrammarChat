@@ -1,7 +1,6 @@
 using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json;
-using System.Text.RegularExpressions;
 
 namespace GrammarChat;
 
@@ -60,12 +59,14 @@ public static class Ai
         if (guarded != null) system += "\n\n" + WordGuard.Instruction(guarded);
         if (count > 1)
             system += $"\nThis overrides the reply format above: give {count} different corrected versions, " +
-                      "one per line, with no numbering, bullets, quotes or comments.";
+                      "one per line, with no numbering, bullets, quotes or comments. " +
+                      "If the message needs no changes at all, make the first line exactly the message, unchanged.";
 
         return await GuardAsync(config, text, guarded, system, async prompt =>
         {
             var json = await CompleteAsync(http, config, config, prompt, text, token).ConfigureAwait(false);
-            return Parse(text, json, count);
+            var parsed = Parse(text, json, count);
+            return parsed is { Correct: true, Options.Count: > 0 } ? parsed with { Note = "Already correct. Other ways to say it:" } : parsed;
         }).ConfigureAwait(false);
     }
 
@@ -120,6 +121,7 @@ public static class Ai
 
         var again = await run(system + $"\nYour last answer changed {string.Join(", ", lost)}. Keep those exactly as written, and fix only the other words.")
             .ConfigureAwait(false);
+        if (again.Options.Count == 0) return again; // Without the changed word there was nothing left to fix.
         kept = Keep(again);
         if (kept.Count > 0) return again with { Options = kept };
         return new Result(text, [], $"Suggestions hidden: the AI kept changing {string.Join(", ", lost)}. " +
@@ -144,13 +146,15 @@ public static class Ai
     }
 
     /// <summary>Drafts an answer to an incoming message. Nothing is sent to chat.</summary>
-    public static async Task<string> ReplyAsync(HttpClient http, Configuration config, string message, CancellationToken token)
+    public static async Task<string> ReplyAsync(HttpClient http, Configuration config, string message, int maxBytes, CancellationToken token)
     {
         EnsureKey(config);
         var system = ReplyStyles.Prompt(config);
         if (ReplyExtra?.Invoke() is { Length: > 0 } extra) system += "\n\n" + extra;
+        system += $"\n\nIt has to fit in one chat message: at most {maxBytes} letters (a third of that in Japanese, Chinese or Korean).";
         var json = await CompleteAsync(http, config, config.Reply, system, message, token).ConfigureAwait(false);
-        return Parse("", json, 1).Options[0];
+        // Too long anyway: keep what fits instead of throwing away a reply you paid for. You see it before it is sent.
+        return AnswerText.Fit(Parse("", json, 1).Options[0], maxBytes);
     }
 
     /// <summary>
@@ -196,7 +200,7 @@ public static class Ai
         var choice = doc.RootElement.GetProperty("choices")[0];
         if (choice.TryGetProperty("finish_reason", out var reason) && reason.ValueKind == JsonValueKind.String && reason.GetString() == "length")
             throw new InvalidOperationException("The answer was cut off. Raise Max output tokens in the Replies tab.");
-        var text = (choice.GetProperty("message").GetProperty("content").GetString() ?? "").Trim();
+        var text = AnswerText.WithoutThinking(choice.GetProperty("message").GetProperty("content").GetString() ?? "");
         if (text.Length == 0) throw new InvalidOperationException("The model gave an empty answer.");
         return text;
     }
@@ -243,9 +247,9 @@ public static class Ai
                 (status, json) = await PostAsync(http, url, root.ApiKey, settings, cancel).ConfigureAwait(false);
 
             var message = Providers.Explain(status, json, provider)
-                          ?? $"{provider.Name} returned {status}: {json[..Math.Min(json.Length, 300)]}";
+                          ?? $"{provider.Name} returned {status}: {AnswerText.ErrorMessage(json)}";
             // Busy or overloaded: worth another try.
-            if (status is 429 or 502 or 503 or 504) throw new TransientException(message);
+            if (status is 429 or 500 or 502 or 503 or 504 or 529) throw new TransientException(message);
             if (status is < 200 or > 299) throw new HttpRequestException(message);
 
             Responded?.Invoke(json);
@@ -262,7 +266,19 @@ public static class Ai
         };
         if (apiKey.Length > 0) request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", apiKey);
 
-        using var response = await http.SendAsync(request, token).ConfigureAwait(false);
+        HttpResponseMessage response;
+        try
+        {
+            response = await http.SendAsync(request, token).ConfigureAwait(false);
+        }
+        catch (HttpRequestException e) when (e.StatusCode == null)
+        {
+            throw new HttpRequestException(request.RequestUri is { IsLoopback: true }
+                ? "The AI on this PC isn't answering. Start it, load a model, then try again."
+                : $"Couldn't reach {request.RequestUri?.Host}. Check your internet connection.", e);
+        }
+
+        using var answered = response;
         return ((int)response.StatusCode, await response.Content.ReadAsStringAsync(token).ConfigureAwait(false));
     }
 
@@ -275,14 +291,12 @@ public static class Ai
         var reply = choice.GetProperty("message").GetProperty("content").GetString() ?? "";
 
         // Chat input is one line, and a correction must never turn a message into a command.
-        var lines = count > 1 ? reply.Split('\n') : [reply];
-        var usable = lines
-            .Select(line => new string(line.Select(c => char.IsControl(c) ? ' ' : c).ToArray()).Trim())
-            .Select(line => count > 1 ? Regex.Replace(line, @"^(\d[.)]|[-*•])\s+", "") : line)
-            .Where(line => line.Length > 0 && (!line.StartsWith('/') || original.StartsWith('/')))
+        var usable = AnswerText.Lines(original, reply, count > 1)
+            .Where(line => !line.StartsWith('/') || original.StartsWith('/'))
             .ToList();
         if (usable.Count == 0) throw new InvalidOperationException("The model gave an unusable reply.");
 
-        return new Result(original, usable.Distinct().Where(line => line != original).Take(count).ToList());
+        var same = original.Trim();
+        return new Result(original, usable.Distinct().Where(line => line != same).Take(count).ToList(), Correct: usable[0] == same);
     }
 }

@@ -64,6 +64,7 @@ public sealed partial class Plugin
     private bool externalPopupHot;
     private int popupAwayFrames;
     private volatile bool externalBusy;
+    private CancellationTokenSource? externalCancel;
     private BoxJob? boxJob;
     private Toast? toast;
     private Toast? toastShown;
@@ -136,6 +137,7 @@ public sealed partial class Plugin
         if (typed && externalPopup is { Kind: BoxKind.Plugin } stale && boxJob == null && io.WantTextInput && window == stale.WindowKey)
         {
             popupGeneration++; // A check still running for the old text won't bring them back.
+            externalCancel?.Cancel(); // And it stops, so the next check can start right away.
             externalPopup = null;
         }
 
@@ -472,12 +474,13 @@ public sealed partial class Plugin
 
         externalBusy = true;
         var generation = ++popupGeneration;
+        var cancel = externalCancel = CancellationTokenSource.CreateLinkedTokenSource(unload.Token);
         externalPopup = seed with { Prefix = parts.Prefix, Status = "Checking..." };
         _ = Task.Run(async () =>
         {
             try
             {
-                var checkedText = await CheckTextAsync(parts.Body, unload.Token);
+                var checkedText = await CheckTextAsync(parts.Body, cancel.Token);
                 if (generation != popupGeneration) return; // You changed the text while it was being checked.
                 externalPopup = seed with
                 {
@@ -487,7 +490,11 @@ public sealed partial class Plugin
                         : PickHint() + (checkedText.Note.Length > 0 ? " " + checkedText.Note : ""),
                 };
             }
-            catch (Exception e) when (!unload.IsCancellationRequested)
+            catch (Exception) when (cancel.IsCancellationRequested)
+            {
+                // You changed the text, or the plugin is closing.
+            }
+            catch (Exception e)
             {
                 Log.Warning(e, "Grammar check failed");
                 if (generation != popupGeneration) return;

@@ -68,6 +68,10 @@ public sealed partial class Plugin : IDalamudPlugin
     private string lastChecked = "";
     private long changedAt;
 
+    // The check that is running for the chat bar or the window. Null while a reply is drafted instead.
+    private CancellationTokenSource? checkCancel;
+    private bool checkQuiet;
+
     public Plugin()
     {
         config = PluginInterface.GetPluginConfig() as Configuration ?? new Configuration();
@@ -171,13 +175,16 @@ public sealed partial class Plugin : IDalamudPlugin
         var live = config.UseAi
             ? config.AutoCheckAi && Ai.Ready(config)
             : config.AutoCheck && !config.IsPublicServer;
-        if (!live || busy) return;
+        if (!live) return;
         var text = chatBar.Read() ?? "";
         if (text != lastSeen)
         {
             lastSeen = text;
             changedAt = Environment.TickCount64;
+            // You kept typing, so the answer for the old text is no use any more.
+            if (busy && checkQuiet && text != lastChecked) checkCancel?.Cancel();
         }
+        else if (busy) return;
         else if (text.Length > 3 && text != lastChecked && Environment.TickCount64 - changedAt > (config.UseAi ? 1500 : 1200))
         {
             StartCheck(text, true, true);
@@ -289,7 +296,7 @@ public sealed partial class Plugin : IDalamudPlugin
 
     private void StartReply(string target, string said, string instruction)
     {
-        var hasHistory = (config.SaveTellLogs && config.HistoryMessages > 0 && history.Lines(target).Length > 0)
+        var hasHistory = (LogsUsable(target) && config.HistoryMessages > 0 && history.Lines(target).Length > 0)
                          || (lastMessage is { } last && last.Target == target)
                          || said.Length > 0;
         if (hasHistory || instruction.Length > 0)
@@ -312,6 +319,10 @@ public sealed partial class Plugin : IDalamudPlugin
         }
     }
 
+    /// <summary>True when this conversation is being logged: by the chat logs setting, or by the messenger for tells.</summary>
+    private bool LogsUsable(string target) =>
+        config.SaveTellLogs || (config.Messenger.Enabled && config.Messenger.KeepLogs && target.Contains('@'));
+
     private static string ReplyCommand(string target) => ChatChannel.ByKey(target) is { } channel ? channel.Command + " " : $"/tell {target} ";
 
     private void DraftReply(string? target = null, string said = "", string instruction = "")
@@ -328,7 +339,7 @@ public sealed partial class Plugin : IDalamudPlugin
             return;
         }
 
-        var transcript = config.SaveTellLogs && config.HistoryMessages > 0
+        var transcript = LogsUsable(who) && config.HistoryMessages > 0
             ? history.Transcript(who, config.HistoryMessages)
             : "";
         var latest = lastMessage is { } last && last.Target == who ? last.Text : "";
@@ -357,7 +368,7 @@ public sealed partial class Plugin : IDalamudPlugin
         {
             try
             {
-                var reply = await Ai.ReplyAsync(http, config, request, unload.Token);
+                var reply = await Ai.ReplyAsync(http, config, request, MaxChatBytes - Encoding.UTF8.GetByteCount(ReplyCommand(who)), unload.Token);
                 await Framework.RunOnFrameworkThread(() =>
                 {
                     // You answered while the model was working.
@@ -442,7 +453,7 @@ public sealed partial class Plugin : IDalamudPlugin
 
     private void CheckChatBar()
     {
-        if (busy) return;
+        if (busy && checkCancel == null) return; // A reply is being drafted.
         var text = chatBar.Read();
         if (string.IsNullOrWhiteSpace(text))
         {
@@ -454,12 +465,32 @@ public sealed partial class Plugin : IDalamudPlugin
             return;
         }
 
+        if (text == lastChecked && checkQuiet)
+        {
+            // The live check already has this text: show what it found (or is finding) instead of paying for it twice.
+            if (busy || (popupFor == null && result is { } known && prefix + known.Original == text))
+            {
+                checkQuiet = false;
+                fromChatBar = true;
+                popupFor = text;
+                popupAt = chatBar.Position() ?? popupAt;
+                if (busy) status = "Checking...";
+                return;
+            }
+        }
+
         StartCheck(text, true);
     }
 
     private void StartCheck(string input, bool isChatBar, bool quiet = false)
     {
-        if (busy) return;
+        if (busy)
+        {
+            // The same text is already on its way. For new text, the old check is dropped.
+            if (checkCancel == null || (input == lastChecked && !checkCancel.IsCancellationRequested)) return;
+            checkCancel.Cancel();
+        }
+
         lastChecked = input;
         result = null;
         fromChatBar = isChatBar;
@@ -468,37 +499,57 @@ public sealed partial class Plugin : IDalamudPlugin
         if (Grammar.Split(input) is not { } parts || string.IsNullOrWhiteSpace(parts.Body))
         {
             status = "Nothing to check in that command.";
+            if (checkCancel == null) busy = false;
             return;
         }
 
         busy = true;
+        checkQuiet = quiet;
         status = "Checking...";
+        var cancel = checkCancel = CancellationTokenSource.CreateLinkedTokenSource(unload.Token);
         _ = Task.Run(async () =>
         {
             try
             {
                 var checkedText = config.UseAi
-                    ? await Ai.CheckAsync(http, config, parts.Body, unload.Token)
-                    : await Grammar.CheckAsync(http, config, parts.Body, unload.Token);
+                    ? await Ai.CheckAsync(http, config, parts.Body, cancel.Token)
+                    : await Grammar.CheckAsync(http, config, parts.Body, cancel.Token);
                 await Framework.RunOnFrameworkThread(() =>
                 {
+                    if (cancel.IsCancellationRequested) return;
                     prefix = parts.Prefix;
                     result = checkedText;
                     status = checkedText.Options.Count == 0 ? (checkedText.Note.Length > 0 ? checkedText.Note : "No problems found.") : checkedText.Note;
                     // Live checks stay silent unless there is something to fix.
-                    if (quiet && checkedText.Options.Count > 0 && chatBar.Read() == input) popupFor = input;
+                    if (checkQuiet && checkedText is { Correct: false, Options.Count: > 0 } && chatBar.Read() == input) popupFor = input;
                 });
             }
-            catch (Exception e) when (!unload.IsCancellationRequested)
+            catch (Exception e) when (!cancel.IsCancellationRequested)
             {
                 Log.Warning(e, "Grammar check failed");
-                status = $"Check failed: {e.Message}";
-                // Show live-check errors too, so they don't fail silently.
-                if (quiet) _ = Framework.RunOnFrameworkThread(() => { if (chatBar.Read() == input) popupFor = input; });
+                await Framework.RunOnFrameworkThread(() =>
+                {
+                    if (cancel.IsCancellationRequested) return;
+                    status = $"Check failed: {e.Message}";
+                    // Show live-check errors too, so they don't fail silently.
+                    if (checkQuiet && chatBar.Read() == input) popupFor = input;
+                });
+            }
+            catch (Exception) when (cancel.IsCancellationRequested)
+            {
+                // Replaced by a newer check, or the plugin is closing.
             }
             finally
             {
-                busy = false;
+                if (!unload.IsCancellationRequested)
+                {
+                    await Framework.RunOnFrameworkThread(() =>
+                    {
+                        if (checkCancel != cancel) return;
+                        checkCancel = null;
+                        busy = false;
+                    });
+                }
             }
         });
     }
@@ -510,7 +561,7 @@ public sealed partial class Plugin : IDalamudPlugin
         else if (chatBar.Read() != prefix + r.Original) status = "The chat bar changed. Check again.";
         else if (!config.ApplyToChatBar)
         {
-            ImGui.SetClipboardText(full);
+            CopyText(full);
             popupFor = null;
         }
         else
