@@ -1,3 +1,6 @@
+# 0.47.4
+- History browser: when "Search this conversation" is filtering the list, click a message to see it in the whole conversation. The filter is cleared, the list scrolls to that message and highlights it.
+
 # 0.47.3
 - History browser: the jump to a search result works even if "show the whole conversation" is off in the messenger settings, and the highlight is kept when the log is read again.
 

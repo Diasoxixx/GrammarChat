@@ -140,6 +140,17 @@ public sealed partial class Plugin
         viewerSnap = 0;
     }
 
+    /// <summary>Drops the filters and shows the whole conversation, scrolled to this message and highlighted.</summary>
+    private void ShowInContext(LogEntry entry)
+    {
+        viewerFind = "";
+        viewerDay = "";
+        viewerHighlight = entry;
+        ApplyViewerFilter();
+        viewerJump = 60;
+        viewerSnap = 0;
+    }
+
     private void OpenHistory(string? key = null)
     {
         historyOpen = true;

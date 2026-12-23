@@ -627,6 +627,9 @@ public sealed partial class Plugin
         var jumping = target != null && viewerJump > 0;
         var targetY = -1f;
         var estimated = false;
+        // While "Search this conversation" is filtering, a click on a message shows it again in the whole timeline.
+        var clickable = ReferenceEquals(convo, viewer) && viewerFind.Length > 0 && ImGui.IsWindowHovered();
+        LogEntry? clicked = null;
         for (var i = first; i < count; i++)
         {
             var entry = convo.Messages[i];
@@ -673,6 +676,18 @@ public sealed partial class Plugin
             var measured = ImGui.GetCursorPosY() - before;
             convo.Heights[i] = measured;
             y += measured;
+            if (clickable)
+            {
+                var min = new Vector2(top.X - 4f, top.Y - 1f);
+                var max = new Vector2(top.X + width, top.Y + measured);
+                if (ImGui.IsMouseHoveringRect(min, max))
+                {
+                    ImGui.GetWindowDrawList().AddRectFilled(min, max, Theme.U(Theme.A(Theme.Cyan, 0.10f)));
+                    ImGui.SetTooltip("Click to see this message in the whole conversation");
+                    if (ImGui.IsMouseClicked(ImGuiMouseButton.Left)) clicked = entry;
+                }
+            }
+
             if (target != null && ReferenceEquals(entry, target))
             {
                 var cyan = Theme.A(Theme.Cyan, 0.16f);
@@ -693,6 +708,7 @@ public sealed partial class Plugin
 
         if (skipped > 0f) ImGui.Dummy(new Vector2(1f, Math.Max(0f, skipped - palette.SpacingY)));
         if (xim) ImGui.PopStyleVar();
+        if (clicked != null) ShowInContext(clicked);
 
         static Vector4 Pick(string hex, Vector4 fallback) => hex.Length == 0 ? fallback : Theme.FromHex(hex, fallback);
     }
