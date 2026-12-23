@@ -1,3 +1,6 @@
+# 0.49.1
+- History browser: right-click someone in the people list to open them in the messenger, copy their name or delete the conversation. Deleting asks first, because it can't be undone, and can also remove your note and what is remembered about them. An open messenger window for them is emptied too.
+
 # 0.49.0
 Every window went through a visual check, and the ones that wasted or lost space were rebuilt.
 - History browser: people, Search and Ask AI are now on the left, and the conversation always has the whole right side. Before, an open search left no room for the conversation, so jumping to a message happened out of sight.

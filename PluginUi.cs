@@ -16,7 +16,7 @@ public sealed partial class Plugin
         ImGui.SetNextWindowSize(new Vector2(760, 620), ImGuiCond.FirstUseEver);
         ImGui.SetNextWindowSizeConstraints(new Vector2(620, 420), new Vector2(float.MaxValue, float.MaxValue));
         using var theme = Theme.Push(); // Popped after End, so other plugins keep their own look.
-        if (ImGui.Begin("Grammar Chat v0.49.0###GrammarChatUi", ref open))
+        if (ImGui.Begin("Grammar Chat v0.49.1###GrammarChatUi", ref open))
         {
             DrawBanner();
             if (config.UseAi && !Ai.Ready(config))
@@ -441,7 +441,7 @@ public sealed partial class Plugin
         ImGui.SameLine();
         if (Theme.DangerButton(confirmDelete ? "Click again to delete" : "Delete this log"))
         {
-            if (confirmDelete) { history.Delete(selected); logCount = 0; }
+            if (confirmDelete) { DeleteConversation(selected, false); logCount = 0; }
             confirmDelete = !confirmDelete;
         }
 

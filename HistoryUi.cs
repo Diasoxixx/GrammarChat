@@ -290,6 +290,7 @@ public sealed partial class Plugin
             ImGui.PopStyleColor();
             if (right) DrawHistoryViewer();
             ImGui.EndChild();
+            DrawDeleteAsk();
             Theme.InnerGlow(false);
         }
 
@@ -512,6 +513,113 @@ public sealed partial class Plugin
         }
     }
 
+    private string? deleteAsk;
+    private bool deleteAskOpen;
+    private bool deleteNotesToo;
+
+    /// <summary>The right-click menu of someone in the people list.</summary>
+    private void DrawContactMenu(string key)
+    {
+        if (!ImGui.BeginPopupContextItem($"##menu{key}")) return;
+        ImGui.PushStyleColor(ImGuiCol.Text, Theme.Cyan);
+        ImGui.TextUnformatted(ContactLabel(key));
+        ImGui.PopStyleColor();
+        ImGui.Separator();
+        if (config.Messenger.Enabled && ImGui.Selectable("Open in messenger")) OpenConversation(key);
+        if (ImGui.Selectable("Read the conversation") && key != historyKey) SelectContact(key);
+        if (ImGui.Selectable("Copy name")) CopyText(key);
+        ImGui.Separator();
+        ImGui.PushStyleColor(ImGuiCol.Text, Theme.Magenta);
+        if (ImGui.Selectable("Delete conversation..."))
+        {
+            deleteAsk = key;
+            deleteAskOpen = true;
+            deleteNotesToo = false;
+        }
+
+        ImGui.PopStyleColor();
+        ImGui.EndPopup();
+    }
+
+    /// <summary>Asks before a conversation is deleted, since that can't be undone.</summary>
+    private void DrawDeleteAsk()
+    {
+        if (deleteAskOpen)
+        {
+            deleteAskOpen = false;
+            ImGui.OpenPopup("##deleteConversation");
+        }
+
+        if (deleteAsk is not { } key || !ImGui.BeginPopup("##deleteConversation")) return;
+        var count = contacts.FirstOrDefault(c => c.Player == key)?.Messages ?? 0;
+        ImGui.PushStyleColor(ImGuiCol.Text, Theme.Magenta);
+        ImGui.TextUnformatted("DELETE THIS CONVERSATION?");
+        ImGui.PopStyleColor();
+        ImGui.TextUnformatted($"{ContactLabel(key)}: {count:N0} messages.\nThis can't be undone.");
+        var facts = FriendFor(key)?.Facts.Count ?? 0;
+        if (NoteFor(key).Length > 0 || facts > 0)
+        {
+            ImGui.Checkbox(facts > 0 ? "Also forget my note and what is remembered about them" : "Also delete my note about them", ref deleteNotesToo);
+        }
+
+        if (Theme.DangerButton("Delete"))
+        {
+            DeleteConversation(key, deleteNotesToo);
+            ImGui.CloseCurrentPopup();
+        }
+
+        ImGui.SameLine();
+        if (Theme.Quiet("Cancel")) ImGui.CloseCurrentPopup();
+        ImGui.EndPopup();
+    }
+
+    /// <summary>Deletes someone's log from the disk, and clears it from every place that shows it. New messages start a new log.</summary>
+    private void DeleteConversation(string key, bool notesToo)
+    {
+        try
+        {
+            history.Delete(key);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            Log.Warning(e, "Could not delete the chat log");
+            historyStatus = $"Could not delete it: {e.Message}";
+            return;
+        }
+
+        if (string.Equals(historyKey, key, StringComparison.OrdinalIgnoreCase))
+        {
+            FlushNote(true);
+            ClearSelection();
+            historyKey = null;
+            viewer = null;
+            viewerAll = [];
+            viewerHighlight = null;
+        }
+
+        if (conversations.TryGetValue(key, out var convo))
+        {
+            convo.Messages.Clear();
+            convo.Heights.Clear();
+            convo.Sent.Clear();
+            convo.Recall = -1;
+            convo.Recalled = null;
+            convo.Unread = 0;
+        }
+
+        contacts = contacts.Where(c => !string.Equals(c.Player, key, StringComparison.OrdinalIgnoreCase)).ToList();
+        searchHits = searchHits.Where(h => !string.Equals(h.Player, key, StringComparison.OrdinalIgnoreCase)).ToList();
+        askCited = askCited.Where(c => !string.Equals(c.Player, key, StringComparison.OrdinalIgnoreCase)).ToList();
+        historyDirty = true;
+
+        lock (friendGate) friendActivity.Remove(key); // Nothing left to learn from.
+        if (!notesToo) return;
+        if (noteFor == key) { noteFor = ""; noteDirty = false; }
+        SaveNote(key, "");
+        lock (friendGate) friends.Remove(key);
+        SaveFriends();
+    }
+
     private void DrawContactList()
     {
         const float pad = 6f;
@@ -543,13 +651,15 @@ public sealed partial class Plugin
                 else if (contact.Player != historyKey) SelectContact(contact.Player);
             }
 
+            DrawContactMenu(contact.Player);
+
             if (!ImGui.IsItemVisible()) continue;
             var note = NoteFor(contact.Player);
             if (ImGui.IsItemHovered())
             {
                 Theme.Tip($"{contact.Player}\n{(note.Length > 0 ? note + "\n" : "")}First talked {Moment(contact.FirstTime, settings)}\nLast talked {Moment(contact.LastTime, settings)}\n" +
                                  $"{contact.Messages:N0} messages, {contact.Days:N0} days, log {FormatSize(contact.Bytes)}" +
-                                 (settings.Enabled ? "\nDouble-click to open in the messenger" : ""));
+                                 (settings.Enabled ? "\nDouble-click to open in the messenger" : "") + "\nRight-click for more");
             }
 
             var when = settings.HistorySort == SortFirst ? DateOf(contact.FirstTime) : Ago(contact.Last);
