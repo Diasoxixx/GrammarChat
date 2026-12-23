@@ -1,3 +1,6 @@
+# 0.48.4
+- The plugin's icon stays in Dalamud's plugin list after installing.
+
 # 0.48.3
 - Messenger windows: suggestions, drafts and the status line wrap and show in full, instead of running off the right edge. When there are many, they scroll in their own space, so the messages and buttons stay in the window.
 - "Review changes" is now a button in the row under the message box (the eye), which leaves more room for messages.
