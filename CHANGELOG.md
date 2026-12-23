@@ -1,3 +1,6 @@
+# 0.48.2
+- Messenger windows: the Check, Draft reply, Rewrite and Phrases buttons are redrawn as one matching row with icons, the same height as the menus below. A turning circle shows when a check or a draft is running. In a narrow window only the icons show; hover one to see what it does.
+
 # 0.48.1
 Nothing new to learn: this version makes what is already there work better.
 - Grammar checks: if your message is already correct, the AI's suggestions say so ("Already correct. Other ways to say it"). Live checks stay quiet then.

@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Numerics;
 using System.Text;
 using Dalamud.Bindings.ImGui;
+using Dalamud.Interface;
 
 namespace GrammarChat;
 
@@ -380,18 +381,91 @@ public sealed partial class Plugin
         DrawReplyPopup(convo);
     }
 
+    /// <summary>
+    /// One button of the row under the message box: an icon and a word, as tall as the menus below it. Without room for
+    /// the words, only the icon shows. While busy, the icon is a turning circle, so the row never changes width.
+    /// </summary>
+    private bool ToolButton(string id, FontAwesomeIcon icon, string label, string tooltip, bool wide, bool busy = false, bool main = false)
+    {
+        const float gap = 6f;
+        var style = ImGui.GetStyle();
+        var glyph = icon.ToIconString();
+        ImGui.PushFont(UiBuilder.IconFont);
+        var iconSize = ImGui.CalcTextSize(glyph);
+        ImGui.PopFont();
+        var slot = ToolIconWidth();
+        var size = new Vector2(ToolWidth(label, wide), ImGui.GetFrameHeight());
+        var pos = ImGui.GetCursorScreenPos();
+        var clicked = ImGui.InvisibleButton(id, size);
+        var hovered = ImGui.IsItemHovered();
+        var held = ImGui.IsItemActive();
+        if (hovered) ImGui.SetTooltip(tooltip);
+
+        // The game-style window keeps its own colors; the themed one uses a quiet fill that lights up under the mouse.
+        uint fill, edge, text, mark;
+        if (config.Messenger.XimStyle)
+        {
+            fill = ImGui.GetColorU32(held ? ImGuiCol.ButtonActive : hovered ? ImGuiCol.ButtonHovered : ImGuiCol.Button);
+            edge = ImGui.GetColorU32(ImGuiCol.Border);
+            text = mark = ImGui.GetColorU32(ImGuiCol.Text);
+        }
+        else
+        {
+            fill = Theme.U(Theme.A(Theme.Violet, held ? 0.60f : hovered ? 0.42f : main ? 0.26f : 0.14f));
+            edge = Theme.U(Theme.A(hovered || main ? Theme.Cyan : Theme.Violet, hovered ? 0.80f : main ? 0.45f : 0.35f));
+            text = Theme.U(hovered ? Theme.Bright : Theme.Body);
+            mark = Theme.U(Theme.Cyan);
+        }
+
+        var dl = ImGui.GetWindowDrawList();
+        var rounding = Math.Max(style.FrameRounding, 4f);
+        dl.AddRectFilled(pos, pos + size, fill, rounding, ImDrawFlags.None);
+        dl.AddRect(pos, pos + size, edge, rounding, ImDrawFlags.None, 1f);
+
+        var left = wide ? pos.X + style.FramePadding.X : pos.X + (size.X - slot) / 2f;
+        if (busy)
+        {
+            var center = new Vector2(left + slot / 2f, pos.Y + size.Y / 2f);
+            var start = (float)(ImGui.GetTime() * 5.0 % (Math.PI * 2));
+            dl.PathArcTo(center, ImGui.GetFontSize() * 0.36f, start, start + 4.4f, 20);
+            dl.PathStroke(mark, ImDrawFlags.None, 2f);
+        }
+        else
+        {
+            ImGui.PushFont(UiBuilder.IconFont);
+            dl.AddText(new Vector2(MathF.Round(left + (slot - iconSize.X) / 2f), MathF.Round(pos.Y + (size.Y - iconSize.Y) / 2f)), mark, glyph);
+            ImGui.PopFont();
+        }
+
+        if (wide) dl.AddText(new Vector2(left + slot + gap, MathF.Round(pos.Y + (size.Y - ImGui.GetTextLineHeight()) / 2f)), text, label);
+        return clicked;
+    }
+
+    /// <summary>Every icon gets the same room, so the words line up the same way in each button.</summary>
+    private static float ToolIconWidth() => MathF.Round(ImGui.GetFontSize() * 1.15f);
+
+    private static float ToolWidth(string label, bool wide) => MathF.Round(
+        ToolIconWidth() + ImGui.GetStyle().FramePadding.X * 2 + (wide ? 6f + ImGui.CalcTextSize(label).X : 0f));
+
     private void DrawToolbar(Conversation convo)
     {
-        if (ImGui.SmallButton(convo.Check.Busy ? "Checking...##check" : "Check##check")) StartMessengerCheck(convo);
-        if (ImGui.IsItemHovered()) ImGui.SetTooltip($"Check grammar ({KeyLabel(HotkeyAction.Check)})");
+        const float between = 6f;
+        var phrases = QuickPhraseList();
+        var needed = ToolWidth("Check", true) + ToolWidth("Draft reply", true) + ToolWidth("Rewrite", true) + between * 2
+                     + (phrases.Length > 0 ? ToolWidth("Phrases", true) + between : 0f);
+        var wide = needed <= ImGui.GetContentRegionAvail().X;
 
-        ImGui.SameLine();
-        if (ImGui.SmallButton(convo.Working ? "Drafting...##draftreply" : "Draft reply##draftreply")) AskOrDraft(convo);
-        if (ImGui.IsItemHovered()) ImGui.SetTooltip($"Have the AI draft your answer ({KeyLabel(HotkeyAction.Reply)})");
+        if (ToolButton("##check", FontAwesomeIcon.SpellCheck, "Check", $"Check grammar ({KeyLabel(HotkeyAction.Check)})", wide, convo.Check.Busy, main: true))
+            StartMessengerCheck(convo);
 
-        ImGui.SameLine();
-        ImGui.SetNextItemWidth(84);
-        if (ImGui.BeginCombo("##rewrite", "Rewrite"))
+        ImGui.SameLine(0f, between);
+        if (ToolButton("##draftreply", FontAwesomeIcon.Reply, "Draft reply", $"Have the AI draft your answer ({KeyLabel(HotkeyAction.Reply)})", wide, convo.Working, main: true))
+            AskOrDraft(convo);
+
+        ImGui.SameLine(0f, between);
+        if (ToolButton("##rewrite", FontAwesomeIcon.PencilAlt, "Rewrite", "Rewrite or translate what you typed (needs the AI)", wide))
+            ImGui.OpenPopup("##rewriteMenu");
+        if (ImGui.BeginPopup("##rewriteMenu"))
         {
             foreach (var (label, instruction) in Rewrites)
             {
@@ -404,27 +478,23 @@ public sealed partial class Plugin
                 if (ImGui.Selectable($"Translate to {language}##tr{language}")) StartMessengerRewrite(convo, TranslateInstruction(language));
             }
 
-            ImGui.EndCombo();
+            ImGui.EndPopup();
         }
 
-        if (ImGui.IsItemHovered()) ImGui.SetTooltip("Rewrite or translate what you typed (needs the AI)");
-
-        var phrases = QuickPhraseList();
         if (phrases.Length > 0)
         {
-            ImGui.SameLine();
-            ImGui.SetNextItemWidth(84);
-            if (ImGui.BeginCombo("##phrases", "Phrases"))
+            ImGui.SameLine(0f, between);
+            if (ToolButton("##phrases", FontAwesomeIcon.CommentDots, "Phrases", "Add a quick phrase (edit them in the Messenger tab)", wide))
+                ImGui.OpenPopup("##phrasesMenu");
+            if (ImGui.BeginPopup("##phrasesMenu"))
             {
                 for (var i = 0; i < phrases.Length; i++)
                 {
                     if (ImGui.Selectable($"{Short(phrases[i])}##qp{i}")) InsertPhrase(convo, phrases[i]);
                 }
 
-                ImGui.EndCombo();
+                ImGui.EndPopup();
             }
-
-            if (ImGui.IsItemHovered()) ImGui.SetTooltip("Add a quick phrase (edit them in the Messenger tab)");
         }
 
         // Second row: writing style, and how much of the message is used once it gets long.
