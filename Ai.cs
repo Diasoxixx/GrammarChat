@@ -239,6 +239,7 @@ public static class Ai
         var effort = !config.Thinking ? "none" : config.ReasoningEffort == "default" ? "low" : config.ReasoningEffort;
         if (provider.OpenRouter) settings["reasoning"] = new { effort };
         else if (config.Thinking) settings["reasoning_effort"] = effort; // The usual name elsewhere; only sent when thinking is on.
+        else if (Providers.LeastThinking(provider.Id, config.Model) is { } least) settings["reasoning_effort"] = least;
 
         return await Net.WithTimeoutAsync(root, provider.Name, token, async cancel =>
         {

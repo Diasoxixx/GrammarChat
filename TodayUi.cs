@@ -26,7 +26,9 @@ public sealed partial class Plugin
         {
             try
             {
-                today = Today.Build(history.Ends(DateTime.Now.AddDays(-Today.DaysForYou), 40), done, DateTime.Now);
+                var ends = history.Ends(DateTime.Now.AddDays(-Today.DaysForYou), 40);
+                today = Today.Build(ends, done, DateTime.Now);
+                plans = PlanTime.Upcoming(ends, DateTime.Now, LocalOffset);
             }
             catch (Exception e)
             {
@@ -91,6 +93,7 @@ public sealed partial class Plugin
             foreach (var chat in list.ForThem) DrawOpenChat(chat, "Open");
         }
 
+        DrawPlans();
         DrawTodayReminders();
 
         if (list.TalkedToday.Count > 0)
@@ -111,7 +114,7 @@ public sealed partial class Plugin
 
         ImGui.Spacing();
         Theme.Hint($"From your own chat logs of the last {Today.DaysForYou} days, without the AI. Messages like \"ty\" or \"see you\" don't count as waiting. Also /gim today.");
-        return false;
+        return DrawReminderSettings();
     }
 
     /// <summary>Things friends told you that are due to ask about (Friend memory).</summary>
@@ -137,8 +140,7 @@ public sealed partial class Plugin
                 {
                     var convo = GetConversation(player);
                     OpenConversation(player);
-                    SetMessengerText(convo, convo.Input.Length == 0 ? fact.Ask : convo.Input.TrimEnd() + " " + fact.Ask);
-                    MarkFriendDone(player, fact);
+                    if (SetMessengerText(convo, convo.Input.Length == 0 ? fact.Ask : convo.Input.TrimEnd() + " " + fact.Ask)) MarkFriendDone(player, fact);
                 }
 
                 if (ImGui.IsItemHovered()) Theme.Tip($"Put \"{fact.Ask}\" in the message box (not sent)");

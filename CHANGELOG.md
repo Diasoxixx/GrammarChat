@@ -1,4 +1,6 @@
-# 0.54.0
+# 0.55.0
+**Reminders.** The Today page finds plans in your chats, like "raid tomorrow at 8" or "19:00 ST", and offers to remind you. You can also right-click a message in a messenger window, or type your own. A small window, a sound and a line only you see come up 10 minutes before, with "In 10 minutes" to put it off. Server time is turned into your own. It works on your PC without the AI, nothing is set until you press Remind me, and nothing is sent.
+
 **My mistakes.** A new page that shows what you get wrong most, counted from the grammar suggestions you take: words, missing capitals and punctuation, with a short rule for the ones people mix up (your and you're, then and than). "Fix as I type" adds a word to your autocorrect shortcuts. It stays on your PC, uses no AI credit, and keeps only the words, not your messages. Turn it off on the page itself.
 
 **Catch me up.** Come back to a busy chat and get a short summary: what needs you first, then plans and what people talked about. Turn it on in the Smart tab. A messenger window then offers it after 8 or more messages since you last wrote, and it is in the window's right-click menu. The messages go to your Reply model only when you press it, for a little credit, and nothing is sent to chat.
@@ -21,6 +23,7 @@
 In a messenger window the message waits: press Enter again to send it anyway, or move it to the right person's window. In the game's chat bar a note shows above the bar, with a button that changes who it's for. It works without the AI, nothing leaves your PC, and nothing is sent by itself. It is on; turn it off in the Smart tab.
 
 Fixed:
+- OpenAI (GPT-5 and newer) and Gemini 2.5 Flash keys: with Thinking off, these models are now told not to think. They did it anyway, which made answers slow and sometimes cut them off.
 - Autocorrect shortcuts work for words on the ignored list. "brb=be right back", the example in the settings, did nothing because brb is on that list from the start.
 - Undoing a shortcut with Backspace sticks, instead of being replaced again at the next space.
 - Undoing "dont" to "don't" and the like is remembered after a restart too.

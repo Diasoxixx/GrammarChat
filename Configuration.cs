@@ -234,6 +234,11 @@ public sealed class Configuration : AiOptions, IPluginConfiguration
     public bool CatchUp { get; set; }
     /// <summary>Count what the suggestions you take fixed (My mistakes page). Kept on the PC.</summary>
     public bool TrackMistakes { get; set; } = true;
+    /// <summary>Offer reminders for plans found in chat (Today page). Worked out on the PC.</summary>
+    public bool FindPlans { get; set; } = true;
+    public int ReminderMinutes { get; set; } = 10;
+    public bool ReminderInChat { get; set; } = true;
+    public bool ReminderSound { get; set; } = true;
     public bool FriendNudgeInChat { get; set; } = true;
     public int FriendQuietMinutes { get; set; } = 10;
     /// <summary>Your keyboard shortcuts (Keys tab).</summary>

@@ -26,6 +26,8 @@ public sealed partial class Plugin
         public string? DownLink;
         public LogEntry? DownEntry;
         public string? ContextLink;
+        /// <summary>The message that was right-clicked.</summary>
+        public LogEntry? ContextEntry;
         public bool HitThisFrame;
     }
 
@@ -279,6 +281,13 @@ public sealed partial class Plugin
         }
 
         if (HasSelection(convo) && ImGui.Selectable("Copy selected text")) CopyText(SelectedText(convo));
+        if (textSel.ContextEntry is { } entry && ImGui.Selectable("Remind me about this..."))
+        {
+            var sent = Today.When(entry.Time) ?? DateTime.Now;
+            var when = PlanTime.Find(entry.Text, sent, LocalOffset(sent));
+            reminderEditing = null;
+            NewReminder(entry.Text, convo.Key, when > DateTime.Now ? when : null);
+        }
     }
 
     /// <summary>A selection points at message numbers: drop it if the list changed under it.</summary>
@@ -425,7 +434,7 @@ public sealed partial class Plugin
         }
 
         if (hoverLink != null && !s.Dragging) Theme.Tip($"{hoverLink}\nClick to open");
-        if (over && ImGui.IsMouseClicked(ImGuiMouseButton.Right)) s.ContextLink = hoverLink;
+        if (over && ImGui.IsMouseClicked(ImGuiMouseButton.Right)) (s.ContextLink, s.ContextEntry) = (hoverLink, entry);
 
         if (over && ImGui.IsMouseClicked(ImGuiMouseButton.Left))
         {

@@ -806,7 +806,7 @@ public sealed partial class Plugin
         CheckSelection(convo);
         var clickedHere = ImGui.IsWindowHovered() && ImGui.IsMouseClicked(ImGuiMouseButton.Left);
         if (clickedHere) textSel.HitThisFrame = false;
-        if (ImGui.IsWindowHovered() && ImGui.IsMouseClicked(ImGuiMouseButton.Right)) textSel.ContextLink = null;
+        if (ImGui.IsWindowHovered() && ImGui.IsMouseClicked(ImGuiMouseButton.Right)) (textSel.ContextLink, textSel.ContextEntry) = (null, null);
         for (var i = first; i < count; i++)
         {
             var entry = convo.Messages[i];

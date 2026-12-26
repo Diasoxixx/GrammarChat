@@ -158,6 +158,7 @@ public sealed partial class Plugin : IDalamudPlugin
         GuardStep();
         FriendStep();
         WrongChatStep();
+        StepReminders();
         updateKeys.Update(config.Hotkeys, KeyDown, HotkeysEnabled);
         // Typing in another plugin's text box or a messenger window is handled while drawing those instead.
         var check = updateKeys.Pressed(HotkeyAction.Check) | Interlocked.Exchange(ref checkForUpdate, 0) == 1;
@@ -602,6 +603,7 @@ public sealed partial class Plugin : IDalamudPlugin
         DrawMessenger();
         DrawHistoryWindow();
         DrawPersonCard();
+        DrawReminderPopup();
     }
 
     private const float PopupTextWidth = 500f;
