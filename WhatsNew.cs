@@ -11,6 +11,8 @@ public static class WhatsNew
 {
     public static readonly NewsItem[] All =
     [
+        new("0.62.0", "Why this change", "In Review changes, point at a change to see a short rule, like \"don't = do not\".",
+            new("Grammar", "Review changes", "Show the \"Review changes\" button with suggestions")),
         new("0.61.0", "Backup", "Keep your settings, notes and reminders in one file, and put them back. Your API keys are left out.", new("Backup", "", "Make a backup")),
         new("0.59.0", "Self-test", "Shows what works in your game, with a report to copy when something doesn't.", new("Self-test", "In the game", "Read the chat bar")),
         new("0.58.0", "Find a setting", "The search box at the top of the menu. Type a word like \"sound\" and click a result.", null),

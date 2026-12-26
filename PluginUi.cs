@@ -17,7 +17,7 @@ public sealed partial class Plugin
         ImGui.SetNextWindowSize(new Vector2(760, 700), ImGuiCond.FirstUseEver);
         ImGui.SetNextWindowSizeConstraints(new Vector2(620, 420), new Vector2(float.MaxValue, float.MaxValue));
         using var theme = Theme.Push(); // Popped after End, so other plugins keep their own look.
-        if (ImGui.Begin("Grammar Chat v0.61.0###GrammarChatUi", ref open))
+        if (ImGui.Begin("Grammar Chat v0.62.0###GrammarChatUi", ref open))
         {
             DrawBanner();
             if (config.UseAi && !Ai.Ready(config))
@@ -296,7 +296,7 @@ public sealed partial class Plugin
         Heading("Review changes");
         var review = config.ReviewChanges;
         if (ImGui.Checkbox("Show the \"Review changes\" button with suggestions", ref review)) { config.ReviewChanges = review; changed = true; }
-        Theme.Hint("Compares your text with a suggestion word by word, so you can take changes one by one. " +
+        Theme.Hint("Compares your text with a suggestion word by word, so you can take changes one by one. Point at a change to see why, when there is a simple rule for it. " +
                    "Turning it off only hides the button: clicking a suggestion or using its shortcut still takes it whole.");
 
         Heading("Other text boxes");

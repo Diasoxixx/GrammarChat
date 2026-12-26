@@ -53,6 +53,7 @@ public sealed class Mistakes
         ["affect effect"] = "affect = to change something. effect = the result.",
         ["who's whose"] = "who's = who is. whose = it belongs to whom.",
         ["we're were"] = "we're = we are. were = the past of are.",
+        ["were where"] = "where = in what place. were = the past of are.",
         ["was were"] = "I, he, she and it take was. we, you and they take were.",
         ["are is"] = "One thing is, more things are.",
         ["do does"] = "he, she and it take does. The others take do.",
@@ -114,7 +115,7 @@ public sealed class Mistakes
     }
 
     /// <summary>The words without the punctuation around them.</summary>
-    private static string Bare(string text)
+    internal static string Bare(string text)
     {
         var start = 0;
         var end = text.Length;

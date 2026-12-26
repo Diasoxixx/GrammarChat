@@ -28,7 +28,7 @@ A Dalamud plugin for Final Fantasy XIV that fixes the grammar in your messages, 
 ### Grammar check
 - Gives you 1 to 5 corrected versions of what you typed.
 - **Works in most text boxes:** the chat bar, the messenger windows, other plugins' text boxes, and the game's own boxes such as Party Finder comments, mail and search info.
-- **Review changes** compares your text with a suggestion word by word, so you can take only the changes you want.
+- **Review changes** compares your text with a suggestion word by word, so you can take only the changes you want. Point at a change to see why, when there is a simple rule for it.
 - **Keeps game words as they are:** slang like *mit*, *LB3* and *o7*, names from the game, the people you chat with, and your own word list.
 - Writing styles you can switch between, and prompts you can edit.
 - Optional checking while you type, first-letter capitals and offline autocorrect.
