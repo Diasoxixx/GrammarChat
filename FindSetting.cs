@@ -119,6 +119,9 @@ public static class FindSetting
         new("Look", "Preset", "Colors", "colour theme neon appearance"),
         new("Look", "Your colors", "Highlight", "colour theme accent"),
         new("Look", "Your colors", "Background", "colour theme dark"),
+
+        new("Self-test", "In the game", "Read the chat bar", "works broken check problem"),
+        new("Self-test", "Try these", "Copy report", "works broken microphone sound connection problem bug help"),
     ];
 
     /// <summary>The settings that have every word you typed, best matches first. Words may be cut short: "opac" finds opacity.</summary>

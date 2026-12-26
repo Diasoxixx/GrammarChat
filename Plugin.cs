@@ -151,14 +151,15 @@ public sealed partial class Plugin : IDalamudPlugin
         StartCheck(args, false);
     }
 
+    private (string Name, Action Step)[]? updateSteps;
+
     private void OnUpdate(IFramework framework)
     {
-        SmartStep();
-        NativeStep();
-        GuardStep();
-        FriendStep();
-        WrongChatStep();
-        StepReminders();
+        foreach (var (name, step) in updateSteps ??=
+                 [
+                     ("Smart extras", SmartStep), ("Game text boxes", NativeStep), ("Game words", GuardStep), ("Friend memory", FriendStep),
+                     ("Wrong chat warning", WrongChatStep), ("Reminders", StepReminders), ("Self-test", SelfTestStep),
+                 ]) Safely(name, step);
         updateKeys.Update(config.Hotkeys, KeyDown, HotkeysEnabled);
         // Typing in another plugin's text box or a messenger window is handled while drawing those instead.
         var check = updateKeys.Pressed(HotkeyAction.Check) | Interlocked.Exchange(ref checkForUpdate, 0) == 1;
@@ -202,7 +203,9 @@ public sealed partial class Plugin : IDalamudPlugin
         var kind = message.LogKind;
         var party = kind is XivChatType.Party or XivChatType.CrossParty;
         var tell = kind is XivChatType.TellIncoming or XivChatType.TellOutgoing;
-        HearForWrongChat(message, ChatChannel.ByType(kind), tell);
+        var heardIn = ChatChannel.ByType(kind);
+        if (tell || heardIn != null) chatHeard++;
+        Safely("Hearing who speaks", () => HearForWrongChat(message, heardIn, tell));
         // Other channels only matter once you have opened a messenger window for them.
         var channel = party || tell || !config.Messenger.Enabled ? null : ChatChannel.ByType(kind);
         if (channel != null && !conversations.ContainsKey(channel.Key)) return;

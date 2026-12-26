@@ -1,4 +1,6 @@
-# 0.58.0
+# 0.59.0
+**Self-test.** A new page that shows whether Grammar Chat works with your game: reading the chat bar and its channel, shortcuts, the microphone, your AI service, the logs and the reminder sound. "Copy report" makes a short text to share when something is wrong, without names, messages or keys. Nothing is sent to chat.
+
 **Find a setting.** A search box at the top of the menu. Type a word like "sound", "color" or "caps", and click a result to go straight to it.
 
 **Tone check.** Get a warning when a message may sound harsher than you mean: all capitals, insults, blaming, or a lone "whatever". A messenger window waits for a second Enter, and the chat bar shows a note above it. "Use small letters" fixes the capitals, and "Make it friendlier" asks the AI, only when you press it. The check itself is a set of simple rules for English on your PC. It is off; turn it on in the Smart tab.
@@ -29,6 +31,7 @@
 In a messenger window the message waits: press Enter again to send it anyway, or move it to the right person's window. In the game's chat bar a note shows above the bar, with a button that changes who it's for. It works without the AI, nothing leaves your PC, and nothing is sent by itself. It is on; turn it off in the Smart tab.
 
 Fixed:
+- When a game update breaks one part of Grammar Chat, the other parts keep working. Before, one failure could stop the shortcuts too.
 - Rewrite and Translate work right away while a live grammar check is still running. Before, the click did nothing.
 - A person card no longer stays empty when that chat log was busy as you opened it.
 - OpenAI (GPT-5 and newer) and Gemini 2.5 Flash keys: with Thinking off, these models are now told not to think. They did it anyway, which made answers slow and sometimes cut them off.
