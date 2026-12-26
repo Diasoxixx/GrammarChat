@@ -44,6 +44,9 @@ A Dalamud plugin for Final Fantasy XIV that fixes the grammar in your messages, 
 - Shows who is waiting for your answer, which of your questions nobody answered, and who you talked to today.
 - Reads the chat logs on your PC, without the AI. Also `/gim today`.
 
+### What's new
+- Lists the latest features, each with its switch. The window starts there once after an update.
+
 ### Self-test
 - A page that shows what works in your game, with a report to copy that has no names, messages or keys.
 
@@ -104,6 +107,7 @@ A Dalamud plugin for Final Fantasy XIV that fixes the grammar in your messages, 
 | `/grammar` | Opens the settings |
 | `/grammar <text>` | Checks that text |
 | `/grammar style <name>` | Switches writing style |
+| `/grammar replystyle <name>` | Switches reply style |
 | `/gim Name Surname@World` | Opens a messenger window for that player |
 | `/gim party` (or `say`, `fc`, `ls1`...) | Opens a messenger window for that channel |
 | `/gim today` | Shows who is waiting for your answer |
@@ -128,8 +132,8 @@ You use your own account and key, and the service may charge you.
 ## Privacy
 
 - **Text you check goes to the service you chose.** With AI off, it goes to the public LanguageTool server, unless you set your own.
-- **Reply drafts** also send recent messages from that conversation, including what the other person wrote. **Ask the AI** and **Friend memory** send lines from your chat logs.
-- **Off until you turn them on:** checking while you type, automatic reply drafts, Sounds like me, game-aware replies, voice typing and Friend memory.
+- **Reply drafts** also send recent messages from that conversation, including what the other person wrote. **Ask the AI**, **Catch me up**, **Friend memory** and **Write with AI** (Say hello again) send lines from your chat logs. **Sounds like me** sends examples of your own messages.
+- **Off until you turn them on:** checking while you type, automatic reply drafts, Sounds like me, game-aware replies, voice typing, Friend memory, Catch me up, the tone check and Write with AI.
 - **Voice** is recorded only while you hold the key, then sent to the speech service you chose.
 - **Chat logs are on by default** and saved as plain text on your PC, along with your notes, settings and API keys. You can turn the logs off.
 - With an AI running on your own PC, your text stays there. Voice typing has its own service setting.

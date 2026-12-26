@@ -14,10 +14,10 @@ public sealed partial class Plugin
     {
         if (!open) return;
         StepToday();
-        ImGui.SetNextWindowSize(new Vector2(760, 620), ImGuiCond.FirstUseEver);
+        ImGui.SetNextWindowSize(new Vector2(760, 700), ImGuiCond.FirstUseEver);
         ImGui.SetNextWindowSizeConstraints(new Vector2(620, 420), new Vector2(float.MaxValue, float.MaxValue));
         using var theme = Theme.Push(); // Popped after End, so other plugins keep their own look.
-        if (ImGui.Begin("Grammar Chat v0.59.0###GrammarChatUi", ref open))
+        if (ImGui.Begin("Grammar Chat v0.60.0###GrammarChatUi", ref open))
         {
             DrawBanner();
             if (config.UseAi && !Ai.Ready(config))
@@ -86,6 +86,7 @@ public sealed partial class Plugin
         ("Connection", FontAwesomeIcon.Plug, DrawConnectionTab),
         ("Look", FontAwesomeIcon.Palette, DrawLookTab),
         (SelfTestPage, FontAwesomeIcon.Heartbeat, DrawSelfTestPage),
+        (WhatsNewPage, FontAwesomeIcon.Star, DrawWhatsNewPage),
     ];
 
     private float MenuWidth() => Pages().Max(p => ImGui.CalcTextSize(p.Name).X) + ToolIconWidth() + 38f;
@@ -125,6 +126,9 @@ public sealed partial class Plugin
                 var count = today.ForYou.Count.ToString();
                 dl.AddText(new Vector2(pos.X + size.X - ImGui.CalcTextSize(count).X - 8f, pos.Y + 7f), Theme.U(Theme.Magenta), count);
             }
+
+            if (name == WhatsNewPage && WhatsNew.AnyNew(config.NewsSeen))
+                dl.AddCircleFilled(new Vector2(pos.X + size.X - 12f, pos.Y + size.Y / 2f), 4f, Theme.U(Theme.Magenta));
         }
 
         ImGui.PopStyleVar();

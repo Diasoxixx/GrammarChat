@@ -74,7 +74,9 @@ public sealed partial class Plugin : IDalamudPlugin
 
     public Plugin()
     {
-        config = PluginInterface.GetPluginConfig() as Configuration ?? new Configuration();
+        var saved = PluginInterface.GetPluginConfig() as Configuration;
+        config = saved ?? new Configuration();
+        StartNews(saved == null);
         chatBar = new ChatBar(GameGui);
         if (config.Migrate()) PluginInterface.SavePluginConfig(config);
         Theme.Configure(config.Look);
@@ -317,7 +319,7 @@ public sealed partial class Plugin : IDalamudPlugin
 
     private void StartReply(string target, string said, string instruction)
     {
-        var hasHistory = (LogsUsable(target) && config.HistoryMessages > 0 && history.Lines(target).Length > 0)
+        var hasHistory = (LogsUsable(target) && config.HistoryMessages > 0 && history.Count(target) > 0)
                          || (lastMessage is { } last && last.Target == target)
                          || said.Length > 0;
         if (hasHistory || instruction.Length > 0)
@@ -596,8 +598,8 @@ public sealed partial class Plugin : IDalamudPlugin
 
     private void Draw()
     {
-        StepHotkeys();
-        StepVoice();
+        Safely("Shortcuts in windows", StepHotkeys);
+        Safely("Voice typing", StepVoice);
         DrawExternal();
         DrawPopup();
         DrawBarWarning();

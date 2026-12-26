@@ -210,6 +210,34 @@ public sealed class ChatHistory(string directory) : IDisposable
         return read.ToArray();
     }
 
+    /// <summary>The newest lines of a log, oldest first, reading only the end of the file: a log of many years stays quick.</summary>
+    private List<string> ReadLogEnd(string player, int count)
+    {
+        var path = PathFor(player);
+        if (!File.Exists(path)) return [];
+        using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+        for (var size = 64L * 1024; ; size *= 4)
+        {
+            var start = Math.Max(0, stream.Length - size);
+            stream.Position = start;
+            // The first line is most likely cut in half, maybe in the middle of a letter.
+            if (start > 0)
+            {
+                int next;
+                while ((next = stream.ReadByte()) >= 0 && next != '\n') { }
+            }
+
+            var lines = new List<string>();
+            using (var reader = new StreamReader(stream, Encoding.UTF8, true, 4096, leaveOpen: true))
+            {
+                while (reader.ReadLine() is { } line) lines.Add(line);
+            }
+
+            if (start > 0 && lines.Count < count) continue;
+            return lines.GetRange(Math.Max(0, lines.Count - count), Math.Min(count, lines.Count));
+        }
+    }
+
     /// <summary>Every message of the logs the filter accepts, oldest first. For a background thread.</summary>
     public List<(string Player, LogEntry Entry)> AllEntries(Func<string, bool> person, CancellationToken cancel = default)
     {
@@ -248,7 +276,7 @@ public sealed class ChatHistory(string directory) : IDisposable
             if (!player.Contains('@') || file.LastWriteTime < since) continue;
             try
             {
-                ends.Add((player, ReadLogLines(player).TakeLast(count).Select(l => Parse(l, player)).OfType<LogEntry>().ToList()));
+                ends.Add((player, ReadLogEnd(player, count).Select(l => Parse(l, player)).OfType<LogEntry>().ToList()));
             }
             catch (IOException)
             {
@@ -325,7 +353,7 @@ public sealed class ChatHistory(string directory) : IDisposable
 
     /// <summary>The last few messages as "Name: ..." and "Me: ..." lines, oldest first.</summary>
     public string Transcript(string player, int count) =>
-        string.Join('\n', Lines(player).TakeLast(count).Select(line => Parse(line, player)).OfType<LogEntry>()
+        string.Join('\n', LastLines(player, count).Select(line => Parse(line, player)).OfType<LogEntry>()
             .Select(e => $"{e.Speaker}: {e.Text}"));
 
     /// <summary>Players with a log, most recently active first.</summary>

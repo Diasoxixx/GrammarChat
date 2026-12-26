@@ -179,6 +179,8 @@ public sealed class Configuration : AiOptions, IPluginConfiguration
     public string ReplyPrompt { get; set; } = DefaultReplyPrompt;
     public AiOptions Reply { get; set; } = new() { Temperature = 0.7f };
     public int Version { get; set; } = 3;
+    /// <summary>The newest version you have opened the What's new page for.</summary>
+    public string NewsSeen { get; set; } = "";
 
     /// <summary>Moves saved settings forward. Returns true if anything changed.</summary>
     public bool Migrate()
