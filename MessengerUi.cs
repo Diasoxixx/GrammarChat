@@ -162,7 +162,7 @@ public sealed partial class Plugin
     private void DrawConversationBody(Conversation convo)
     {
         var settings = config.Messenger;
-        if (ImGui.IsWindowFocused(ImGuiFocusedFlags.RootAndChildWindows))
+        if (!gameInactive && ImGui.IsWindowFocused(ImGuiFocusedFlags.RootAndChildWindows))
         {
             convo.FocusedAt = Environment.TickCount64;
             convo.Unread = 0;
@@ -577,7 +577,12 @@ public sealed partial class Plugin
             {
                 for (var i = 0; i < phrases.Length; i++)
                 {
-                    if (ImGui.Selectable($"{Short(phrases[i])}##qp{i}")) InsertPhrase(convo, phrases[i]);
+                    // Shown the way it will be put in the box.
+                    var parts = Phrases.HasParts(phrases[i]);
+                    var phrase = parts ? Phrases.Fill(phrases[i], part => PhrasePart(convo, part)) : phrases[i];
+                    if (phrase.Length == 0) continue;
+                    if (ImGui.Selectable($"{Short(phrase)}##qp{i}")) InsertPhrase(convo, phrase);
+                    if (ImGui.IsItemHovered() && (parts || Short(phrase) != phrase)) Theme.Tip(parts ? $"{phrase}\n\nFrom: {phrases[i]}" : phrase);
                 }
 
                 ImGui.EndPopup();
@@ -1130,6 +1135,7 @@ public sealed partial class Plugin
         ImGui.TextUnformatted("One per line. Pick one from Phrases in a message window to add it.");
         var phrasesText = settings.QuickPhrases;
         if (ImGui.InputTextMultiline("##quickphrases", ref phrasesText, 3000, new Vector2(-1, 90))) { settings.QuickPhrases = phrasesText; changed = true; }
+        Theme.Hint("These are filled in when you pick a phrase, as in \"Hi {name}, I'm in {place}\":\n" + string.Join("\n", Phrases.Parts.Select(p => $"{{{p.Name}}} = {p.Means}")));
         Theme.Hint("In a message box: Up and Down bring back what you sent before. Rewrite changes the tone or translates what you typed, and shows the results like a grammar check.");
 
         Heading("Look");

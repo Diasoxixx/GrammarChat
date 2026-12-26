@@ -160,7 +160,7 @@ public sealed partial class Plugin : IDalamudPlugin
         foreach (var (name, step) in updateSteps ??=
                  [
                      ("Smart extras", SmartStep), ("Game text boxes", NativeStep), ("Game words", GuardStep), ("Friend memory", FriendStep),
-                     ("Wrong chat warning", WrongChatStep), ("Reminders", StepReminders), ("Self-test", SelfTestStep),
+                     ("Wrong chat warning", WrongChatStep), ("Reminders", StepReminders), ("Self-test", SelfTestStep), ("Game window", WindowStep),
                  ]) Safely(name, step);
         updateKeys.Update(config.Hotkeys, KeyDown, HotkeysEnabled);
         // Typing in another plugin's text box or a messenger window is handled while drawing those instead.

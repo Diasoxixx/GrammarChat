@@ -80,7 +80,7 @@ public static class FindSetting
         new("Messenger", "Behavior", "Reopen my conversations when the game starts", "restore remember"),
         new("Messenger", "Behavior", "Flash the title bar for unread messages", "blink notification"),
         new("Messenger", "Behavior", "New message sound", "notification noise mute alert"),
-        new("Messenger", "Quick phrases", "Quick phrases", "canned text templates"),
+        new("Messenger", "Quick phrases", "Quick phrases", "canned text templates name place job time fill in"),
         new("Messenger", "Look", "XIV Instant Messenger", "style theme appearance window"),
         new("Messenger", "Look", "One line per message", "compact"),
         new("Messenger", "Look", "Show times", "timestamps clock 24-hour 12-hour seconds"),

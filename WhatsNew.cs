@@ -11,6 +11,8 @@ public static class WhatsNew
 {
     public static readonly NewsItem[] All =
     [
+        new("0.63.0", "Quick phrases that fill in", "Write \"Hi {name}, I'm in {place}\" once, and the name and place are filled in when you pick it.",
+            new("Messenger", "Quick phrases", "Quick phrases")),
         new("0.62.0", "Why this change", "In Review changes, point at a change to see a short rule, like \"don't = do not\".",
             new("Grammar", "Review changes", "Show the \"Review changes\" button with suggestions")),
         new("0.61.0", "Backup", "Keep your settings, notes and reminders in one file, and put them back. Your API keys are left out.", new("Backup", "", "Make a backup")),

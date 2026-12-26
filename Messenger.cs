@@ -5,6 +5,7 @@ using Dalamud.Game.Chat;
 using Dalamud.Game.Text;
 using FFXIVClientStructs.FFXIV.Client.System.String;
 using FFXIVClientStructs.FFXIV.Client.UI;
+using Lumina.Excel.Sheets;
 
 namespace GrammarChat;
 
@@ -176,6 +177,14 @@ public sealed partial class Plugin
     private string? activeTab;
     private volatile bool messengerInputActive;
     private bool showMessengerTab;
+    /// <summary>You are in another program, so a window that has the focus in the game isn't being read.</summary>
+    private volatile bool gameInactive;
+
+    private unsafe void WindowStep()
+    {
+        var game = FFXIVClientStructs.FFXIV.Client.System.Framework.Framework.Instance();
+        gameInactive = game != null && game->WindowInactive;
+    }
 
     private Conversation GetConversation(string key)
     {
@@ -297,7 +306,7 @@ public sealed partial class Plugin
         }
         else
         {
-            if (!convo.IsFocused)
+            if (!convo.IsFocused || gameInactive)
             {
                 convo.Unread++;
                 // A window you closed stays quiet. Its messages are still kept for when you open it again.
@@ -382,7 +391,8 @@ public sealed partial class Plugin
         if (!sure && HoldForWarning(convo, text)) return;
         convo.Warning = null;
 
-        SendChat(full);
+        // Kept in the box when there is nowhere to send it to, instead of getting lost.
+        if (!ClientState.IsLoggedIn || !SendChat(full)) { convo.Status = "Not sent: you aren't in the game yet."; return; }
         if (convo.Sent.Count == 0 || convo.Sent[^1] != text) convo.Sent.Add(text);
         if (convo.Sent.Count > 50) convo.Sent.RemoveAt(0);
         convo.Recall = -1;
@@ -397,13 +407,14 @@ public sealed partial class Plugin
         autocorrect?.Sync("", Environment.TickCount64);
     }
 
-    private static unsafe void SendChat(string text)
+    private static unsafe bool SendChat(string text)
     {
         var module = UIModule.Instance();
-        if (module == null) return;
+        if (module == null) return false;
         var utf8 = Utf8String.FromString(text);
         try { module->ProcessChatBoxEntry(utf8); }
         finally { utf8->Dtor(true); }
+        return true;
     }
 
     // ---- Grammar and replies in the message box -------------------------------------------------------------------
@@ -484,6 +495,32 @@ public sealed partial class Plugin
         quickPhraseText = config.Messenger.QuickPhrases;
         quickPhrases = quickPhraseText.Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
         return quickPhrases;
+    }
+
+    /// <summary>What a part of a quick phrase, such as {name}, stands for right now. Call while drawing.</summary>
+    private string? PhrasePart(Conversation convo, string part)
+    {
+        try
+        {
+            return part switch
+            {
+                "name" when convo.Channel == null => Phrases.FirstName(convo.Key),
+                "name" => convo.Messages.LastOrDefault(m => !m.Mine) is { } last ? Phrases.FirstName(last.Speaker) : null,
+                "time" => DateTime.UtcNow.ToString("HH:mm", System.Globalization.CultureInfo.InvariantCulture) + " ST",
+                _ when !ClientState.IsLoggedIn => null,
+                "me" => Phrases.FirstName(PlayerState.CharacterName),
+                "job" => PlayerState.ClassJob.ValueNullable?.Name.ToString(),
+                "place" => DataManager.GetExcelSheet<TerritoryType>().GetRowOrDefault(ClientState.TerritoryType)?.PlaceName.ValueNullable?.Name.ToString(),
+                "world" => PlayerState.CurrentWorld.ValueNullable?.Name.ToString(),
+                _ => null,
+            };
+        }
+        catch (Exception e)
+        {
+            // The game can be in the middle of loading. The phrase works without it.
+            Log.Debug(e, "Could not fill in a phrase");
+            return null;
+        }
     }
 
     /// <summary>Adds a phrase after what is already in the box.</summary>

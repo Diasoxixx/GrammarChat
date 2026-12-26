@@ -1,4 +1,6 @@
-# 0.62.0
+# 0.63.0
+**Quick phrases that fill in.** Write {name}, {me}, {job}, {place}, {world} or {time} in a quick phrase, and it is filled in when you pick it: "Hi {name}, I'm in {place}". The Phrases menu shows the finished text, and it only goes in your message box. The list is under Quick phrases in the Messenger tab.
+
 **Why this change.** In Review changes, point at a change to see a short rule when there is one: "don't = do not", "their = it belongs to them", or "a sentence starts with a capital". Simple rules for English on your PC, without the AI. When it isn't sure, it says nothing.
 
 **Backup.** A new page that keeps your settings, styles, shortcuts, notes, reminders, mistakes and Friend memory in one file on your PC, and puts them back when you ask. Useful before a big change, or to move to another PC. API keys and chat logs are left out. Restoring first makes a copy of what you have, and keeps the API keys you typed.
@@ -37,6 +39,8 @@
 In a messenger window the message waits: press Enter again to send it anyway, or move it to the right person's window. In the game's chat bar a note shows above the bar, with a button that changes who it's for. It works without the AI, nothing leaves your PC, and nothing is sent by itself. It is on; turn it off in the Smart tab.
 
 Fixed:
+- A tell that comes in while you are in another program counts as unread and plays its sound, also when its window was the last one you used in the game.
+- Pressing Enter in a messenger window while you aren't logged in keeps your message. Before, it was gone.
 - Review changes works for Japanese and Chinese. The whole message was one single change; now only what differs is.
 - A long change in Review changes no longer runs off the edge of the window. Point at it to read all of it.
 - A damaged file for reminders, mistakes, usage or Friend memory is kept next to the new one as ".broken". Before, it was overwritten and there was nothing left to rescue.
