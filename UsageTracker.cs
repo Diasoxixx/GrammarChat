@@ -40,11 +40,9 @@ public sealed class UsageTracker
     public UsageTracker(string path)
     {
         this.path = path;
-        try
-        {
-            if (File.Exists(path)) data = JsonSerializer.Deserialize<UsageData>(File.ReadAllText(path)) ?? new UsageData();
-        }
-        catch (Exception e) when (e is IOException or JsonException or UnauthorizedAccessException) { }
+        data = JsonFile.Read<UsageData>(path) ?? new UsageData();
+        data.Total ??= new Usage();
+        data.Today ??= new Usage();
     }
 
     public void Record(string responseJson)
@@ -91,11 +89,7 @@ public sealed class UsageTracker
     {
         try
         {
-            if (Path.GetDirectoryName(path) is { Length: > 0 } folder) Directory.CreateDirectory(folder);
-            // Written next to it and swapped in, so a crash halfway never leaves a broken file (and a counter back at zero).
-            var temp = path + ".tmp";
-            File.WriteAllText(temp, JsonSerializer.Serialize(data));
-            File.Move(temp, path, true);
+            JsonFile.Save(path, JsonSerializer.Serialize(data));
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {

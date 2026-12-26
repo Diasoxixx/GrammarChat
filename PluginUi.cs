@@ -17,7 +17,7 @@ public sealed partial class Plugin
         ImGui.SetNextWindowSize(new Vector2(760, 700), ImGuiCond.FirstUseEver);
         ImGui.SetNextWindowSizeConstraints(new Vector2(620, 420), new Vector2(float.MaxValue, float.MaxValue));
         using var theme = Theme.Push(); // Popped after End, so other plugins keep their own look.
-        if (ImGui.Begin("Grammar Chat v0.60.0###GrammarChatUi", ref open))
+        if (ImGui.Begin("Grammar Chat v0.61.0###GrammarChatUi", ref open))
         {
             DrawBanner();
             if (config.UseAi && !Ai.Ready(config))
@@ -85,6 +85,7 @@ public sealed partial class Plugin
         ("Keys", FontAwesomeIcon.Keyboard, DrawKeysTab),
         ("Connection", FontAwesomeIcon.Plug, DrawConnectionTab),
         ("Look", FontAwesomeIcon.Palette, DrawLookTab),
+        (BackupPage, FontAwesomeIcon.Save, DrawBackupPage),
         (SelfTestPage, FontAwesomeIcon.Heartbeat, DrawSelfTestPage),
         (WhatsNewPage, FontAwesomeIcon.Star, DrawWhatsNewPage),
     ];
@@ -138,6 +139,7 @@ public sealed partial class Plugin
     {
         settingsPage = name;
         settingFind = "";
+        backupArmed = "";
         confirmDelete = friendForgetArmed = mistakesClearArmed = false; // "Click again to delete" doesn't wait for you on another page.
     }
 

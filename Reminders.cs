@@ -185,16 +185,15 @@ public sealed class ReminderList
     public ReminderList(string path)
     {
         this.path = path;
-        try
-        {
-            if (File.Exists(path)) data = JsonSerializer.Deserialize<Saved>(File.ReadAllText(path)) ?? new Saved();
-            data.Items ??= [];
-            data.Skipped ??= [];
-        }
-        catch (Exception e) when (e is IOException or JsonException or UnauthorizedAccessException) { }
+        data = JsonFile.Read<Saved>(path) ?? new Saved();
+        data.Items ??= [];
+        data.Skipped ??= [];
     }
 
     public IReadOnlyList<Reminder> Items => data.Items;
+
+    /// <summary>Everything in the file, for a backup.</summary>
+    public Saved All => data;
 
     public bool Knows(Plan plan) =>
         data.Skipped.Contains(plan.Id) || data.Skipped.Contains(Moment(plan.Player, ChatHistory.Stamp(plan.When))) || data.Items.Any(r => r.Player == plan.Player && r.When == ChatHistory.Stamp(plan.When));
@@ -252,10 +251,7 @@ public sealed class ReminderList
     {
         try
         {
-            if (Path.GetDirectoryName(path) is { Length: > 0 } folder) Directory.CreateDirectory(folder);
-            var temp = path + ".tmp";
-            File.WriteAllText(temp, JsonSerializer.Serialize(data));
-            File.Move(temp, path, true);
+            JsonFile.Save(path, JsonSerializer.Serialize(data));
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {

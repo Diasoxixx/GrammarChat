@@ -120,6 +120,9 @@ public static class FindSetting
         new("Look", "Your colors", "Highlight", "colour theme accent"),
         new("Look", "Your colors", "Background", "colour theme dark"),
 
+        new("Backup", "", "Make a backup", "save export settings copy move pc"),
+        new("Backup", "Restore a backup", "Restore", "import load settings undo"),
+
         new("Self-test", "In the game", "Read the chat bar", "works broken check problem"),
         new("Self-test", "Try these", "Copy report", "works broken microphone sound connection problem bug help"),
     ];

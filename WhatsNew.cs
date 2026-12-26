@@ -11,6 +11,7 @@ public static class WhatsNew
 {
     public static readonly NewsItem[] All =
     [
+        new("0.61.0", "Backup", "Keep your settings, notes and reminders in one file, and put them back. Your API keys are left out.", new("Backup", "", "Make a backup")),
         new("0.59.0", "Self-test", "Shows what works in your game, with a report to copy when something doesn't.", new("Self-test", "In the game", "Read the chat bar")),
         new("0.58.0", "Find a setting", "The search box at the top of the menu. Type a word like \"sound\" and click a result.", null),
         new("0.57.0", "Tone check", "Warns when a message may sound harsher than you mean, like all capitals or a lone \"whatever\".",

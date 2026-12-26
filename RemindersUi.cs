@@ -19,7 +19,8 @@ public sealed partial class Plugin
     private bool reminderOpen;
     private volatile List<Plan> plans = [];
 
-    private ReminderList Reminders => reminderStore ??= new ReminderList(Path.Combine(PluginInterface.GetPluginConfigDirectory(), "reminders.json"));
+    private ReminderList Reminders => reminderStore ??= new ReminderList(RemindersFile);
+    private static string RemindersFile => Path.Combine(PluginInterface.GetPluginConfigDirectory(), "reminders.json");
 
     private static TimeSpan LocalOffset(DateTime time) => TimeZoneInfo.Local.GetUtcOffset(time);
 

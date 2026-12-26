@@ -1,4 +1,6 @@
-# 0.60.0
+# 0.61.0
+**Backup.** A new page that keeps your settings, styles, shortcuts, notes, reminders, mistakes and Friend memory in one file on your PC, and puts them back when you ask. Useful before a big change, or to move to another PC. API keys and chat logs are left out. Restoring first makes a copy of what you have, and keeps the API keys you typed.
+
 **What's new.** A page that lists the latest features, each with its on/off switch and a button that takes you to it. The window starts on it once after an update that adds something. It never opens by itself.
 
 **Self-test.** A new page that shows whether Grammar Chat works with your game: reading the chat bar and its channel, shortcuts, the microphone, your AI service, the logs and the reminder sound. "Copy report" makes a short text to share when something is wrong, without names, messages or keys. Nothing is sent to chat.
@@ -33,6 +35,8 @@
 In a messenger window the message waits: press Enter again to send it anyway, or move it to the right person's window. In the game's chat bar a note shows above the bar, with a button that changes who it's for. It works without the AI, nothing leaves your PC, and nothing is sent by itself. It is on; turn it off in the Smart tab.
 
 Fixed:
+- A damaged file for reminders, mistakes, usage or Friend memory is kept next to the new one as ".broken". Before, it was overwritten and there was nothing left to rescue.
+- A chat message is no longer missing from your log when another program, or a second game client, is using that log at the same moment.
 - The Today page reads only the end of each chat log. Before, it read every recent log from start to finish each time a message came in while the window was open, which was slow with years of chat.
 - When a game update breaks one part of Grammar Chat, the other parts keep working. Before, one failure could stop the shortcuts too.
 - Rewrite and Translate work right away while a live grammar check is still running. Before, the click did nothing.

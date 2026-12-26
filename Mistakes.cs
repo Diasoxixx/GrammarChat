@@ -66,12 +66,8 @@ public sealed class Mistakes
     public Mistakes(string path)
     {
         this.path = path;
-        try
-        {
-            if (File.Exists(path)) data = JsonSerializer.Deserialize<MistakeData>(File.ReadAllText(path)) ?? new MistakeData();
-            data.Words ??= [];
-        }
-        catch (Exception e) when (e is IOException or JsonException or UnauthorizedAccessException) { }
+        data = JsonFile.Read<MistakeData>(path) ?? new MistakeData();
+        data.Words ??= [];
     }
 
     public int Capitals { get { lock (gate) return data.Capitals; } }
@@ -185,6 +181,17 @@ public sealed class Mistakes
         }
     }
 
+    /// <summary>Everything in the file, for a backup.</summary>
+    public MistakeData Copy()
+    {
+        lock (gate)
+            return new MistakeData
+            {
+                Capitals = data.Capitals, Punctuation = data.Punctuation, Taken = data.Taken, Since = data.Since,
+                Words = data.Words.Select(m => new Mistake { From = m.From, To = m.To, Count = m.Count, Last = m.Last }).ToList(),
+            };
+    }
+
     public void Remove(Mistake mistake)
     {
         lock (gate)
@@ -208,10 +215,7 @@ public sealed class Mistakes
         Version++;
         try
         {
-            if (Path.GetDirectoryName(path) is { Length: > 0 } folder) Directory.CreateDirectory(folder);
-            var temp = path + ".tmp";
-            File.WriteAllText(temp, JsonSerializer.Serialize(data));
-            File.Move(temp, path, true);
+            JsonFile.Save(path, JsonSerializer.Serialize(data));
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {

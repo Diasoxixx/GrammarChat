@@ -59,7 +59,8 @@ public sealed class ChatHistory(string directory) : IDisposable
             try
             {
                 Directory.CreateDirectory(directory);
-                File.AppendAllText(path, line + "\n", Encoding.UTF8);
+                // Another program, or a second game client, may be writing to it. The line waits instead of getting lost.
+                JsonFile.Patiently(() => { File.AppendAllText(path, line + "\n", Encoding.UTF8); return true; });
             }
             catch (Exception e)
             {

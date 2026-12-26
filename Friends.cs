@@ -28,27 +28,15 @@ public sealed partial class Plugin
 
     private void LoadFriends()
     {
-        try
-        {
-            if (!File.Exists(FriendFile)) return;
-            var loaded = JsonSerializer.Deserialize<Dictionary<string, FriendEntry>>(File.ReadAllText(FriendFile));
-            if (loaded != null) friends = new Dictionary<string, FriendEntry>(loaded, StringComparer.OrdinalIgnoreCase);
-        }
-        catch (Exception e)
-        {
-            Log.Warning(e, "Could not read the friend memory");
-        }
+        if (JsonFile.Read<Dictionary<string, FriendEntry>>(FriendFile) is { } loaded) friends = new Dictionary<string, FriendEntry>(loaded, StringComparer.OrdinalIgnoreCase);
     }
 
     private void SaveFriends()
     {
         try
         {
-            string json;
-            lock (friendGate) json = JsonSerializer.Serialize(friends, new JsonSerializerOptions { WriteIndented = true });
-            var temp = FriendFile + ".tmp";
-            File.WriteAllText(temp, json);
-            File.Move(temp, FriendFile, true);
+            // The newest list is always the last one written, also when two saves come at once.
+            lock (friendGate) JsonFile.Save(FriendFile, JsonSerializer.Serialize(friends, new JsonSerializerOptions { WriteIndented = true }));
         }
         catch (Exception e)
         {

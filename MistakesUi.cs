@@ -12,7 +12,8 @@ public sealed partial class Plugin
     private int mistakeVersion = -1;
     private bool mistakesClearArmed;
 
-    private Mistakes MistakeLog => mistakeStore ??= new Mistakes(Path.Combine(PluginInterface.GetPluginConfigDirectory(), "mistakes.json"));
+    private Mistakes MistakeLog => mistakeStore ??= new Mistakes(MistakesFile);
+    private static string MistakesFile => Path.Combine(PluginInterface.GetPluginConfigDirectory(), "mistakes.json");
 
     /// <summary>Called when you take a grammar suggestion. Rewrites and translations don't count.</summary>
     private void NoteMistakes(string original, string taken)

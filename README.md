@@ -47,6 +47,9 @@ A Dalamud plugin for Final Fantasy XIV that fixes the grammar in your messages, 
 ### What's new
 - Lists the latest features, each with its switch. The window starts there once after an update.
 
+### Backup
+- Keeps your settings, notes and reminders in one file, and puts them back. API keys and chat logs are left out.
+
 ### Self-test
 - A page that shows what works in your game, with a report to copy that has no names, messages or keys.
 
