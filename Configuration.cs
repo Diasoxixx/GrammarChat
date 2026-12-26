@@ -232,6 +232,8 @@ public sealed class Configuration : AiOptions, IPluginConfiguration
     public bool FriendMemory { get; set; }
     /// <summary>Offer a summary of what you missed in messenger windows. Sends those messages to the model when you press it.</summary>
     public bool CatchUp { get; set; }
+    /// <summary>Warn when a message may read as harsh, shouting or cold. Plain rules on the PC, no AI.</summary>
+    public bool ToneCheck { get; set; }
     /// <summary>Count what the suggestions you take fixed (My mistakes page). Kept on the PC.</summary>
     public bool TrackMistakes { get; set; } = true;
     /// <summary>Offer reminders for plans found in chat (Today page). Worked out on the PC.</summary>

@@ -1,4 +1,6 @@
-# 0.56.0
+# 0.57.0
+**Tone check.** Get a warning when a message may sound harsher than you mean: all capitals, insults, blaming, or a lone "whatever". A messenger window waits for a second Enter, and the chat bar shows a note above it. "Use small letters" fixes the capitals, and "Make it friendlier" asks the AI, only when you press it. The check itself is a set of simple rules for English on your PC. It is off; turn it on in the Smart tab.
+
 **Say hello again.** The Today page shows friends you used to talk to a lot and haven't for two weeks or more, with the last thing said. Press Write for a short line, change it as you like, and put it in your message box. You press Enter yourself. It works from the chat logs on your PC, without the AI. If you want, turn on a "Write with AI" button in the settings at the bottom of the page.
 
 **Reminders.** The Today page finds plans in your chats, like "raid tomorrow at 8" or "19:00 ST", and offers to remind you. You can also right-click a message in a messenger window, or type your own. A small window, a sound and a line only you see come up 10 minutes before, with "In 10 minutes" to put it off. Server time is turned into your own. It works on your PC without the AI, nothing is set until you press Remind me, and nothing is sent.
@@ -25,6 +27,7 @@
 In a messenger window the message waits: press Enter again to send it anyway, or move it to the right person's window. In the game's chat bar a note shows above the bar, with a button that changes who it's for. It works without the AI, nothing leaves your PC, and nothing is sent by itself. It is on; turn it off in the Smart tab.
 
 Fixed:
+- Rewrite and Translate work right away while a live grammar check is still running. Before, the click did nothing.
 - A person card no longer stays empty when that chat log was busy as you opened it.
 - OpenAI (GPT-5 and newer) and Gemini 2.5 Flash keys: with Thinking off, these models are now told not to think. They did it anyway, which made answers slow and sometimes cut them off.
 - Autocorrect shortcuts work for words on the ignored list. "brb=be right back", the example in the settings, did nothing because brb is on that list from the start.

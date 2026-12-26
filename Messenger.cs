@@ -363,7 +363,7 @@ public sealed partial class Plugin
             .Split(' ', StringSplitOptions.RemoveEmptyEntries));
 
     /// <summary>Sends what is in the box, as a tell or to the channel. Only ever called from your Enter or Send.</summary>
-    /// <param name="sure">You already saw the wrong chat warning.</param>
+    /// <param name="sure">You already saw the warning.</param>
     private void SendFromMessenger(Conversation convo, bool sure = false)
     {
         var text = CleanMessage(convo.Input);
@@ -497,7 +497,7 @@ public sealed partial class Plugin
     /// <summary>Asks the AI to rewrite or translate what is in the box. The results come back as options, like a grammar check.</summary>
     private void StartMessengerRewrite(Conversation convo, string instruction)
     {
-        if (convo.Check.Busy && convo.Check.For == convo.Input) return;
+        // What was still running (often a live check) makes way: you just asked for this.
         var input = convo.Input;
         if (Grammar.Split(input) is not { } parts || string.IsNullOrWhiteSpace(parts.Body))
         {

@@ -4,7 +4,12 @@ namespace GrammarChat;
 
 /// <summary>Why a message looks meant for someone else, and which conversation it could be for (null when that is unclear).</summary>
 /// <param name="Id">The same for the same kind of doubt about the same people, so "It's fine" is remembered while you finish typing.</param>
-public sealed record WrongChatWarning(string Id, string Reason, string? MoveTo);
+/// <param name="Tone">It is about how the message may come across, not about where it goes.</param>
+/// <param name="Fix">The same message, better, when that needs no AI.</param>
+public sealed record WrongChatWarning(string Id, string Reason, string? MoveTo, bool Tone = false, string? Fix = null)
+{
+    public string Title => Tone ? "Tone check:" : "Wrong chat?";
+}
 
 /// <summary>
 /// Spots messages that look like they are about to go to the wrong chat: an answer to a tell typed in Free Company chat, a tell
