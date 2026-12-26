@@ -45,7 +45,7 @@ public static class PlanTime
         @"\b(?<d>today|tonight|tonite|tomorrow|tmr|tmrw|tomorow|tommorow|tommorrow|(?<next>next )?(?:mon|tues?|wed(?:nes)?|thu(?:rs?)?|fri|sat(?:ur)?|sun)(?:day)?)\b|\b(?<date>20\d\d-\d\d?-\d\d?)\b", Options);
 
     private static readonly Regex Part = new(@"\b(?<p>morning|afternoon|evening|night)\b", Options);
-    private static readonly Regex Past = new(@"\b(?:yesterday|last (?:night|week|mon\w*|tue\w*|wed\w*|thu\w*|fri\w*|sat\w*|sun\w*)|ago|was|were|did|had|went|got)\b", Options);
+    private static readonly Regex Past = new(@"\b(?:yesterday|last (?:night|week|mon\w*|tue\w*|wed\w*|thu\w*|fri\w*|sat\w*|sun\w*)|ago|was|were|did|had|went|got(?! to| a\b))\b", Options);
 
     /// <param name="text">The message, or what you typed.</param>
     /// <param name="sent">When it was written: "tomorrow" is the day after that.</param>
@@ -53,6 +53,8 @@ public static class PlanTime
     /// <returns>The moment in the PC's time, or null.</returns>
     public static DateTime? Find(string text, DateTime sent, TimeSpan utcOffset)
     {
+        // "I was stuck in an hour long queue" is no plan either.
+        if (Past.IsMatch(text)) return null;
         if (In.Match(text) is { Success: true } wait)
         {
             var amount = wait.Groups["n"].Value.ToLowerInvariant() switch { "a" or "an" => 1.0, "half an" => 0.5, var n => double.Parse(n, CultureInfo.InvariantCulture) };
@@ -64,7 +66,6 @@ public static class PlanTime
             };
         }
 
-        if (Past.IsMatch(text)) return null;
         // The date's own numbers are not a time.
         var dayMatch = Day.Match(text);
         var rest = dayMatch.Success ? text.Remove(dayMatch.Index, dayMatch.Length).Insert(dayMatch.Index, new string(' ', dayMatch.Length)) : text;

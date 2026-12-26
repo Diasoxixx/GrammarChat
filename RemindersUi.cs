@@ -124,6 +124,9 @@ public sealed partial class Plugin
     private void NewReminder(string text, string player, DateTime? when)
     {
         reminderOpen = reminderFocus = true;
+        // Changing one, and then making another, must not replace the first.
+        reminderEditing = null;
+        reminderPlan = null;
         reminderText = text.Length > 180 ? text[..180] : text;
         reminderPlayer = player;
         reminderWhen = when?.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture) ?? "";
@@ -171,21 +174,24 @@ public sealed partial class Plugin
             if (Theme.PrimaryButton($"Remind me##plan{plan.Id}")) Reminders.Add(plan.Entry.Text, plan.When, plan.Player, config.ReminderMinutes, DateTime.Now);
             if (ImGui.IsItemHovered()) Theme.Tip(config.ReminderMinutes > 0 ? $"{config.ReminderMinutes} minutes before" : "When it starts");
             ImGui.SameLine();
-            if (Theme.Quiet($"Another time##plan{plan.Id}")) NewReminder(plan.Entry.Text, plan.Player, plan.When);
+            if (Theme.Quiet($"Another time##plan{plan.Id}"))
+            {
+                NewReminder(plan.Entry.Text, plan.Player, plan.When);
+                reminderPlan = plan;
+            }
+
             ImGui.SameLine();
             if (Theme.Quiet($"No##plan{plan.Id}")) Reminders.Skip(plan);
             ImGui.Dummy(new Vector2(0f, 4f));
         }
 
         if (reminderOpen) DrawReminderForm();
-        else if (Theme.Quiet("New reminder##newReminder"))
-        {
-            NewReminder("", "", null);
-            reminderEditing = null;
-        }
+        else if (Theme.Quiet("New reminder##newReminder")) NewReminder("", "", null);
     }
 
+    /// <summary>The reminder being changed, or the plan being given another time.</summary>
     private Reminder? reminderEditing;
+    private Plan? reminderPlan;
 
     private void DrawReminderForm()
     {
@@ -208,8 +214,9 @@ public sealed partial class Plugin
                 Reminders.Remove(old);
             }
 
+            if (reminderPlan is { } plan) Reminders.Skip(plan);
             Reminders.Add(reminderText, at, reminderPlayer, config.ReminderMinutes, now);
-            reminderEditing = null;
+            (reminderEditing, reminderPlan) = (null, null);
             reminderOpen = false;
         }
 

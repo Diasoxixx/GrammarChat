@@ -285,7 +285,6 @@ public sealed partial class Plugin
         {
             var sent = Today.When(entry.Time) ?? DateTime.Now;
             var when = PlanTime.Find(entry.Text, sent, LocalOffset(sent));
-            reminderEditing = null;
             NewReminder(entry.Text, convo.Key, when > DateTime.Now ? when : null);
         }
     }

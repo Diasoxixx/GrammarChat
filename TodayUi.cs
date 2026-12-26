@@ -16,6 +16,7 @@ public sealed partial class Plugin
     /// <summary>Reads the ends of the logs again, in the background, when a message came in or a while has passed. Called while the window is open.</summary>
     private void StepToday()
     {
+        StepHello();
         var age = Environment.TickCount64 - todayReadAt;
         if (todayLoading || (todayReadAt != 0 && age < (todayDirty ? 2000 : 60_000))) return;
         todayLoading = true;
@@ -84,7 +85,7 @@ public sealed partial class Plugin
             Theme.Hint("Your chat logs are off, so new tells don't show here. Turn on \"Save tell and party logs\" in Chat logs.");
 
         Heading("Waiting for your answer");
-        if (list.ForYou.Count == 0) Theme.Hint(todayReadAt != 0 && !todayLoading ? "Nobody. You're all caught up." : "Reading your logs...");
+        if (list.ForYou.Count == 0) Theme.Hint(!ReferenceEquals(list, TodayList.Empty) ? "Nobody. You're all caught up." : "Reading your logs...");
         foreach (var chat in list.ForYou) DrawOpenChat(chat, "Answer");
 
         if (list.ForThem.Count > 0)
@@ -95,6 +96,7 @@ public sealed partial class Plugin
 
         DrawPlans();
         DrawTodayReminders();
+        DrawSayHello();
 
         if (list.TalkedToday.Count > 0)
         {
@@ -114,7 +116,7 @@ public sealed partial class Plugin
 
         ImGui.Spacing();
         Theme.Hint($"From your own chat logs of the last {Today.DaysForYou} days, without the AI. Messages like \"ty\" or \"see you\" don't count as waiting. Also /gim today.");
-        return DrawReminderSettings();
+        return DrawReminderSettings() | DrawSayHelloSettings();
     }
 
     /// <summary>Things friends told you that are due to ask about (Friend memory).</summary>

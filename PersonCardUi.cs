@@ -29,6 +29,7 @@ public sealed partial class Plugin
         cardNoteActive = cardNoteDirty = false;
         cardFocus = true;
         cardReadAt = 0;
+        cardLines = -1; // Someone else's count, if their log was busy, must not look like nothing new.
     }
 
     private void SaveCardNote()

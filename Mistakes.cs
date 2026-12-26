@@ -107,7 +107,8 @@ public sealed class Mistakes
             var (low, high) = (from.ToLowerInvariant(), to.ToLowerInvariant());
             if (low == high || IsMistake(low, high))
             {
-                if (low != high) words.Add((low, high));
+                // "I" keeps its capital, or "Fix as I type" would teach autocorrect to write "i'm".
+                if (low != high) words.Add((low, high == "i" || high.StartsWith("i'", StringComparison.Ordinal) ? "I" + high[1..] : high));
                 if (char.IsLower(from[0]) && char.IsUpper(to[0])) capitals++;
                 if (Marks(old) != Marks(now)) punctuation++;
             }

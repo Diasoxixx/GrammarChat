@@ -236,6 +236,13 @@ public sealed class Configuration : AiOptions, IPluginConfiguration
     public bool TrackMistakes { get; set; } = true;
     /// <summary>Offer reminders for plans found in chat (Today page). Worked out on the PC.</summary>
     public bool FindPlans { get; set; } = true;
+    /// <summary>Show friends you haven't talked to for a while (Today page). Worked out on the PC.</summary>
+    public bool SayHello { get; set; } = true;
+    public int SayHelloDays { get; set; } = 14;
+    /// <summary>Offer to have the AI write the line. Sends the end of the last chat when you press it.</summary>
+    public bool SayHelloAi { get; set; }
+    /// <summary>Per person, the day until which they are not shown there.</summary>
+    public Dictionary<string, string> SayHelloSkip { get; set; } = new(StringComparer.OrdinalIgnoreCase);
     public int ReminderMinutes { get; set; } = 10;
     public bool ReminderInChat { get; set; } = true;
     public bool ReminderSound { get; set; } = true;

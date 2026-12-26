@@ -44,6 +44,9 @@ A Dalamud plugin for Final Fantasy XIV that fixes the grammar in your messages, 
 - Shows who is waiting for your answer, which of your questions nobody answered, and who you talked to today.
 - Reads the chat logs on your PC, without the AI. Also `/gim today`.
 
+### Say hello again
+- Shows friends you haven't talked to for a while on the Today page, with a line to start from that you change and send yourself.
+
 ### Reminders
 - Finds plans with a day and time in your chats and offers to remind you, on the Today page. Or right-click a message, or type your own.
 
