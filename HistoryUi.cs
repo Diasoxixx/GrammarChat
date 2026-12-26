@@ -60,7 +60,7 @@ public sealed partial class Plugin
         if (note.Length == 0) config.ContactNotes.Remove(key);
         else config.ContactNotes[key] = note;
         PluginInterface.SavePluginConfig(config);
-        noteDirty = false;
+        if (string.Equals(key, noteFor, StringComparison.OrdinalIgnoreCase)) noteDirty = false; // Not a note still being typed for someone else.
         shownKey = 0; // The list shows notes, so build it again.
     }
 
@@ -610,7 +610,12 @@ public sealed partial class Plugin
         contacts = contacts.Where(c => !string.Equals(c.Player, key, StringComparison.OrdinalIgnoreCase)).ToList();
         searchHits = searchHits.Where(h => !string.Equals(h.Player, key, StringComparison.OrdinalIgnoreCase)).ToList();
         askCited = askCited.Where(c => !string.Equals(c.Player, key, StringComparison.OrdinalIgnoreCase)).ToList();
-        historyDirty = true;
+        historyDirty = todayDirty = true;
+        today = today with
+        {
+            ForYou = today.ForYou.Where(c => !string.Equals(c.Player, key, StringComparison.OrdinalIgnoreCase)).ToList(),
+            ForThem = today.ForThem.Where(c => !string.Equals(c.Player, key, StringComparison.OrdinalIgnoreCase)).ToList(),
+        };
 
         lock (friendGate) friendActivity.Remove(key); // Nothing left to learn from.
         if (!notesToo) return;
@@ -843,8 +848,9 @@ public sealed partial class Plugin
     {
         if (historyKey == null) return;
         var entries = ShownOldestFirst().ToList();
-        CopyText(FormatConversation(ContactLabel(historyKey), entries));
-        historyStatus = $"Copied {entries.Count:N0} messages.";
+        historyStatus = CopyText(FormatConversation(ContactLabel(historyKey), entries))
+            ? $"Copied {entries.Count:N0} messages."
+            : "Could not copy: another program is using the clipboard. Try again.";
         exportedPath = null;
     }
 

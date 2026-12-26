@@ -99,10 +99,12 @@ public static class Dictation
     }
 
     /// <summary>What the speech-to-text models often "hear" in silence. Thrown away instead of typed.</summary>
-    public static bool IsNoise(string text)
+    /// <param name="peak">The loudest moment, 0 to 1. "Thank you" said out loud is louder than the silence they hear it in.</param>
+    public static bool IsNoise(string text, float peak)
     {
         var plain = new string(text.Where(c => char.IsLetterOrDigit(c) || c == ' ').ToArray()).Trim().ToLowerInvariant();
-        return plain.Length == 0 || plain is "thank you" or "thanks for watching" or "thank you for watching" or "you" or "bye";
+        return plain.Length == 0 || plain is "thanks for watching" or "thank you for watching"
+               || (peak < 0.12f && plain is "thank you" or "you" or "bye");
     }
 
     /// <summary>Adds spoken text after what is already there, with one space between.</summary>

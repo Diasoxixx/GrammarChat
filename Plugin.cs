@@ -215,9 +215,9 @@ public sealed partial class Plugin : IDalamudPlugin
         var log = config.SaveTellLogs || (config.Messenger.Enabled && config.Messenger.KeepLogs && (tell || convo != null));
         if (log)
         {
-            historyDirty = true;
+            historyDirty = todayDirty = true;
             try { history.Add(target, mine ? ChatHistory.Me : speaker, text); }
-            catch (IOException e) { Log.Warning(e, "Could not write the chat log"); }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Log.Warning(e, "Could not write the chat log"); }
         }
 
         if (convo != null) AddToMessenger(convo, tell, mine, speaker, text, message);

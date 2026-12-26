@@ -97,7 +97,7 @@ public sealed partial class Plugin
             try
             {
                 var text = await Dictation.TranscribeAsync(http, config, wav, hint, cancel.Token).ConfigureAwait(false);
-                if (Dictation.IsNoise(text))
+                if (Dictation.IsNoise(text, peak))
                 {
                     voiceState = VoiceState.Idle;
                     SayVoice("I couldn't make out any words.");
@@ -173,8 +173,9 @@ public sealed partial class Plugin
 
     private void CopyHeard(string text)
     {
-        _ = WinClipboard.TrySetText(text);
-        SayVoice("Copied what you said. Paste it where you want it.");
+        SayVoice(CopyText(text)
+            ? "Copied what you said. Paste it where you want it."
+            : "Couldn't copy what you said. It's under \"Last heard\" in the Smart tab.");
     }
 
     /// <summary>The text of the ImGui box you are typing in (read only), to know whether a space is needed first.</summary>

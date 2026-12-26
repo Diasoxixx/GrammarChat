@@ -152,6 +152,8 @@ public sealed class Configuration : AiOptions, IPluginConfiguration
     /// <summary>A short note for a contact, such as "raid lead, Tuesdays". Keyed by the log name (Name@World, or the channel).</summary>
     public Dictionary<string, string> ContactNotes { get; set; } = new(StringComparer.OrdinalIgnoreCase);
     public bool SaveTellLogs { get; set; } = true;
+    /// <summary>Chats ticked off on the Today page: the time of the last message then, by Name@World.</summary>
+    public Dictionary<string, string> TodayDone { get; set; } = new(StringComparer.OrdinalIgnoreCase);
     public int HistoryMessages { get; set; } = 12;
     public ThemeSettings Look { get; set; } = new();
     public int TimeoutSeconds { get; set; } = 30;

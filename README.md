@@ -40,6 +40,10 @@ A Dalamud plugin for Final Fantasy XIV that fixes the grammar in your messages, 
 - **Sounds like me:** learns your style from your own past messages.
 - **Game-aware replies:** can mention your job, where you are, or that you're in a duty.
 
+### Today page
+- Shows who is waiting for your answer, which of your questions nobody answered, and who you talked to today.
+- Reads the chat logs on your PC, without the AI. Also `/gim today`.
+
 ### Wrong chat warning
 - Tells you when a message looks meant for someone else, such as an answer to a tell typed in Free Company chat.
 - A messenger window waits for a second Enter, or moves the text to the right person. The chat bar shows a note above it.
@@ -76,6 +80,7 @@ A Dalamud plugin for Final Fantasy XIV that fixes the grammar in your messages, 
 | `/grammar style <name>` | Switches writing style |
 | `/gim Name Surname@World` | Opens a messenger window for that player |
 | `/gim party` (or `say`, `fc`, `ls1`...) | Opens a messenger window for that channel |
+| `/gim today` | Shows who is waiting for your answer |
 
 ## Default shortcuts
 

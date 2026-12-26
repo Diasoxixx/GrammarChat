@@ -236,6 +236,29 @@ public sealed class ChatHistory(string directory) : IDisposable
         return all.OrderBy(a => a.Entry.Time, StringComparer.Ordinal).ToList();
     }
 
+    /// <summary>The newest lines of every tell log written to since then, oldest first. For a background thread.</summary>
+    public List<(string Player, IReadOnlyList<LogEntry> Lines)> Ends(DateTime since, int count)
+    {
+        Flush(500);
+        var ends = new List<(string Player, IReadOnlyList<LogEntry> Lines)>();
+        if (!Directory.Exists(directory)) return ends;
+        foreach (var file in new DirectoryInfo(directory).GetFiles("*.log"))
+        {
+            var player = Path.GetFileNameWithoutExtension(file.Name);
+            if (!player.Contains('@') || file.LastWriteTime < since) continue;
+            try
+            {
+                ends.Add((player, ReadLogLines(player).TakeLast(count).Select(l => Parse(l, player)).OfType<LogEntry>().ToList()));
+            }
+            catch (IOException)
+            {
+                // Skipped this time.
+            }
+        }
+
+        return ends;
+    }
+
     /// <summary>What you wrote yourself, oldest first: up to perLog from each log and total in all.</summary>
     public List<string> MyLines(int perLog, int total)
     {

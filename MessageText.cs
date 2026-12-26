@@ -254,17 +254,19 @@ public sealed partial class Plugin
         return builder.ToString();
     }
 
-    private static void CopyText(string text)
+    /// <summary>Copies the text. False when another program kept the clipboard busy.</summary>
+    private static bool CopyText(string text)
     {
-        if (text.Length == 0) return;
+        if (text.Length == 0) return true;
         // Another program can hold the clipboard for a moment, so try a few times before giving up quietly.
         for (var tries = 0; tries < 8; tries++)
         {
-            if (WinClipboard.TrySetText(text)) return;
+            if (WinClipboard.TrySetText(text)) return true;
             Thread.Sleep(4);
         }
 
         Log.Warning("Could not copy: another program is using the clipboard.");
+        return false;
     }
 
     /// <summary>Entries for the right-click menu: open or copy the link under the mouse, and copy the selected text.</summary>

@@ -13,10 +13,11 @@ public sealed partial class Plugin
     private void DrawWindow()
     {
         if (!open) return;
+        StepToday();
         ImGui.SetNextWindowSize(new Vector2(760, 620), ImGuiCond.FirstUseEver);
         ImGui.SetNextWindowSizeConstraints(new Vector2(620, 420), new Vector2(float.MaxValue, float.MaxValue));
         using var theme = Theme.Push(); // Popped after End, so other plugins keep their own look.
-        if (ImGui.Begin("Grammar Chat v0.50.0###GrammarChatUi", ref open))
+        if (ImGui.Begin("Grammar Chat v0.51.0###GrammarChatUi", ref open))
         {
             DrawBanner();
             if (config.UseAi && !Ai.Ready(config))
@@ -70,6 +71,7 @@ public sealed partial class Plugin
     /// <summary>The pages of the window. Drawing one returns true if a setting changed.</summary>
     private (string Name, FontAwesomeIcon Icon, Func<bool> Draw)[] Pages() => pages ??=
     [
+        (TodayPage, FontAwesomeIcon.CalendarDay, DrawTodayPage),
         ("Grammar", FontAwesomeIcon.SpellCheck, DrawGrammarTab),
         ("Replies", FontAwesomeIcon.Reply, DrawRepliesTab),
         ("Smart", FontAwesomeIcon.Magic, DrawSmartTab),
@@ -105,6 +107,11 @@ public sealed partial class Plugin
                 Theme.U(chosen ? Theme.Cyan : Theme.Dim), glyph);
             ImGui.PopFont();
             dl.AddText(new Vector2(pos.X + 18f + slot, pos.Y + 7f), Theme.U(chosen || hovered ? Theme.Bright : Theme.Body), name);
+            if (name == TodayPage && today.ForYou.Count > 0)
+            {
+                var count = today.ForYou.Count.ToString();
+                dl.AddText(new Vector2(pos.X + size.X - ImGui.CalcTextSize(count).X - 8f, pos.Y + 7f), Theme.U(Theme.Magenta), count);
+            }
         }
 
         ImGui.PopStyleVar();

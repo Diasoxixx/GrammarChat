@@ -181,7 +181,7 @@ public sealed partial class Plugin
         {
             LoadHistory(created);
         }
-        catch (IOException e)
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
             Log.Warning(e, "Could not read the chat log");
         }
@@ -308,7 +308,8 @@ public sealed partial class Plugin
     private static string? ParseConversationKey(string text)
     {
         var trimmed = text.Trim();
-        if (PlayerName.IsMatch(trimmed)) return trimmed;
+        // "aya kai@omega" is Aya Kai@Omega: otherwise the window and its log would keep the small letters.
+        if (PlayerName.IsMatch(trimmed)) return Regex.Replace(trimmed, @"(?:^|[ @])\p{Ll}", m => m.Value.ToUpperInvariant());
         return ChatChannel.Find(trimmed)?.Key;
     }
 
@@ -318,6 +319,13 @@ public sealed partial class Plugin
         if (args.Trim().Equals("history", StringComparison.OrdinalIgnoreCase))
         {
             OpenHistory();
+            return;
+        }
+
+        if (args.Trim().Equals("today", StringComparison.OrdinalIgnoreCase))
+        {
+            open = true;
+            settingsPage = TodayPage;
             return;
         }
 
@@ -335,7 +343,7 @@ public sealed partial class Plugin
         }
 
         if (ParseConversationKey(args) is { } key) OpenConversation(key);
-        else ChatGui.Print("Use /gim Name Surname@World, a channel such as party, say, fc or ls1, or /gim history.");
+        else ChatGui.Print("Use /gim Name Surname@World, a channel such as party, say, fc or ls1, /gim history or /gim today.");
     }
 
     // ---- Sending -----------------------------------------------------------------------------------------------

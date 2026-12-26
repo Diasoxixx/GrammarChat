@@ -126,6 +126,8 @@ public sealed partial class Plugin
                     return;
                 }
 
+                List<string> known;
+                lock (friendGate) known = entry.Facts.Select(f => f.Fact).ToList();
                 var reply = await Ai.RememberAsync(http, config, FriendMemory.System(name, DateTime.Now),
                     FriendMemory.Input(name, entry.Facts, fresh), unload.Token).ConfigureAwait(false);
                 var facts = FriendMemory.Parse(reply, entry.Facts, DateTime.Now);
@@ -133,6 +135,14 @@ public sealed partial class Plugin
                 {
                     friendStatus = "The AI's answer couldn't be read, so nothing changed.";
                     return;
+                }
+
+                // Something you told it to forget while it was reading stays forgotten.
+                lock (friendGate)
+                {
+                    var left = friends.GetValueOrDefault(key)?.Facts ?? [];
+                    var forgotten = known.Where(k => left.All(c => c.Fact != k)).ToHashSet(StringComparer.OrdinalIgnoreCase);
+                    facts.RemoveAll(f => forgotten.Contains(f.Fact));
                 }
 
                 lock (friendGate) friends[key] = new FriendEntry { Facts = facts, LearnedUpTo = fresh[^1].Time };

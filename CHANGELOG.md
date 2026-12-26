@@ -1,4 +1,11 @@
-# 0.50.0
+# 0.51.0
+**Today page.** A new first page in the window (or type /gim today):
+- Who is waiting for your answer, with what they said. Questions come first, and a "ty" or "see you" doesn't count.
+- Questions of yours that nobody answered yet, and everyone you talked to today.
+- With Friend memory on, what to ask your friends about.
+- Answer opens their window, Read opens the whole conversation, and Done takes them off the list until there is a new message.
+- It reads the chat logs on your PC, without the AI.
+
 **Wrong chat warning.** Grammar Chat tells you when a message looks meant for someone else:
 - A tell just came in, you haven't answered it, and you're typing in a channel where nobody is talking.
 - A tell to one person starts with somebody else's name ("hey Aya, are you there").
@@ -8,6 +15,11 @@
 In a messenger window the message waits: press Enter again to send it anyway, or move it to the right person's window. In the game's chat bar a note shows above the bar, with a button that changes who it's for. It works without the AI, nothing leaves your PC, and nothing is sent by itself. It is on; turn it off in the Smart tab.
 
 Fixed:
+- Saying just "thank you" or "bye" with voice typing is typed now, instead of being thrown away as background noise.
+- /gim aya kai@omega opens Aya Kai@Omega, with the capitals the name really has.
+- "Copied" only shows when the text really is on the clipboard.
+- Something you told Friend memory to forget no longer comes back when it was reading that chat at the same moment.
+- A chat log that Windows won't let the plugin open no longer stops the message from reaching its window.
 - Messenger windows go to the newest message when you send something, even if you had scrolled up.
 - A messenger window you closed no longer plays the new message sound.
 - Links that end in a bracket, like wiki pages for "Titan_(Hard)", open the right page.
