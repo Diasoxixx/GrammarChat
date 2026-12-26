@@ -40,6 +40,11 @@ A Dalamud plugin for Final Fantasy XIV that fixes the grammar in your messages, 
 - **Sounds like me:** learns your style from your own past messages.
 - **Game-aware replies:** can mention your job, where you are, or that you're in a duty.
 
+### Wrong chat warning
+- Tells you when a message looks meant for someone else, such as an answer to a tell typed in Free Company chat.
+- A messenger window waits for a second Enter, or moves the text to the right person. The chat bar shows a note above it.
+- Works without the AI, and nothing leaves your PC. Turn it off in the **Smart** tab.
+
 ### Messenger windows
 - Separate windows or tabs for tells, party, say, Free Company, linkshells and more.
 - A message box that wraps long text, with grammar check and reply drafts built in.

@@ -832,7 +832,7 @@ public sealed partial class Plugin
         var list = entries.ToList();
         var text = new StringBuilder();
         text.AppendLine($"Chat history with {title}");
-        text.AppendLine($"Saved {DateTime.Now:yyyy-MM-dd HH:mm}, {list.Count:N0} messages");
+        text.AppendLine($"Saved {ChatHistory.Stamp(DateTime.Now)[..16]}, {list.Count:N0} messages");
         text.AppendLine();
         foreach (var e in list)
             text.AppendLine($"[{DateOf(e.Time)} {Clock(e.Time, settings)}] {(e.Mine ? myName : e.Speaker)}: {e.Text}");
@@ -858,7 +858,7 @@ public sealed partial class Plugin
             var folder = ExportFolder();
             Directory.CreateDirectory(folder);
             var safe = string.Concat(historyKey.Split(Path.GetInvalidFileNameChars()));
-            var path = Path.Combine(folder, $"{safe} {DateTime.Now:yyyy-MM-dd HHmmss}.txt");
+            var path = Path.Combine(folder, $"{safe} {ChatHistory.Stamp(DateTime.Now).Replace(":", "")}.txt");
             var entries = ShownOldestFirst().ToList();
             File.WriteAllText(path, FormatConversation(ContactLabel(historyKey), entries), Encoding.UTF8);
             exportedPath = path;

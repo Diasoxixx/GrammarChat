@@ -47,11 +47,19 @@ public sealed partial class Plugin
         {
             var end = match.Index + match.Length;
             // A full stop or bracket right after a link belongs to the sentence.
-            while (end > match.Index + 4 && ".,;:!?)]}'\"".Contains(text[end - 1])) end--;
+            while (end > match.Index + 4 && ".,;:!?)]}'\"".Contains(text[end - 1]) && !ClosesOwnBracket(text, match.Index, end)) end--;
             if (end - match.Index > 6) result.Add(new LinkSpan(match.Index, end));
         }
 
         return result;
+    }
+
+    /// <summary>True when the link ends with a bracket it opened itself, as in ".../wiki/Titan_(Hard)".</summary>
+    private static bool ClosesOwnBracket(string text, int start, int end)
+    {
+        if (text[end - 1] != ')') return false;
+        var link = text.AsSpan(start, end - start);
+        return link.Count('(') >= link.Count(')');
     }
 
     private static string? LinkAt(string text, List<LinkSpan> links, int cell)

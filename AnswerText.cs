@@ -18,8 +18,12 @@ public static class AnswerText
     {
         reply = Thinking.Replace(reply, "");
         // Some servers cut off the opening tag.
-        var close = reply.LastIndexOf("</think>", StringComparison.OrdinalIgnoreCase);
-        if (close >= 0) reply = reply[(close + 8)..];
+        foreach (var tag in new[] { "</think>", "</thinking>" })
+        {
+            var close = reply.LastIndexOf(tag, StringComparison.OrdinalIgnoreCase);
+            if (close >= 0) reply = reply[(close + tag.Length)..];
+        }
+
         return reply.Trim();
     }
 

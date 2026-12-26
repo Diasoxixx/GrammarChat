@@ -8,7 +8,7 @@ using Lumina.Excel.Sheets;
 namespace GrammarChat;
 
 /// <summary>
-/// Three smart extras, all off until you turn them on: replies in your own voice, replies that know what you are doing in
+/// Three smart extras that use the AI, all off until you turn them on: replies in your own voice, replies that know what you are doing in
 /// the game, and questions answered from your chat logs. Nothing here sends anything to chat.
 /// </summary>
 public sealed partial class Plugin
@@ -168,7 +168,7 @@ public sealed partial class Plugin
 
     private bool DrawSmartTab()
     {
-        var changed = false;
+        var changed = DrawWrongChatSettings();
 
         Heading("Sounds like me");
         Theme.Hint("Uses a few of your own past messages from the chat logs, and habits worked out from them, so replies read like you wrote them. " +

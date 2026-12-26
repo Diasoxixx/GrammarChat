@@ -52,6 +52,22 @@ public sealed record ChatChannel(string Key, string Label, string Command, XivCh
         return list;
     }
 
+    /// <summary>The channel the game's chat bar is set to, by the game's own number for it. Null for tells (0) and unknown numbers.</summary>
+    public static ChatChannel? ByBarNumber(int number) => number switch
+    {
+        1 => ByKey("Say"),
+        2 => ByKey("Party"),
+        3 => ByKey("Alliance"),
+        4 => ByKey("Yell"),
+        5 => ByKey("Shout"),
+        6 => ByKey("FreeCompany"),
+        7 => ByKey("PvPTeam"),
+        8 => ByKey("Novice"),
+        >= 9 and <= 16 => ByKey($"CrossWorldLinkshell{number - 8}"),
+        >= 19 and <= 26 => ByKey($"Linkshell{number - 18}"),
+        _ => null,
+    };
+
     public static ChatChannel? ByKey(string key) => All.FirstOrDefault(c => c.Key == key);
 
     /// <summary>Called for every chat message in the game, so it is a lookup, not a search.</summary>
@@ -98,6 +114,8 @@ public sealed partial class Plugin
         public long FocusedAt;
         public bool FocusWindow;
         public bool StickToBottom = true;
+        /// <summary>You just sent something: go to the end once, even if you had scrolled up to read.</summary>
+        public bool GoToEnd;
         public int MyCount;
         public readonly Dictionary<string, int> SpeakerColors = new();
 
@@ -128,6 +146,10 @@ public sealed partial class Plugin
         public string Status = "";
         public bool Working;
         public string? Draft;
+        /// <summary>Why the message in the box looks meant for someone else, and the text and time that was said about.</summary>
+        public WrongChatWarning? Warning;
+        public string WarnedFor = "";
+        public long WarnedAt;
         /// <summary>The "Review changes" panel: open or not, which suggestion it compares, and what is taken so far.</summary>
         public bool ReviewOpen;
         public int ReviewIndex;
@@ -242,7 +264,7 @@ public sealed partial class Plugin
 
     private void AddToMessenger(Conversation convo, bool tell, bool mine, string speaker, string text, IHandleableChatMessage message)
     {
-        var entry = new LogEntry(DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss"), mine ? ChatHistory.Me : speaker, mine, text);
+        var entry = new LogEntry(ChatHistory.Stamp(DateTime.Now), mine ? ChatHistory.Me : speaker, mine, text);
         convo.Messages.Add(entry);
         if (!config.Messenger.ShowWholeConversation)
         {
@@ -266,13 +288,15 @@ public sealed partial class Plugin
         {
             convo.MyCount++;
             convo.Unread = 0;
+            convo.GoToEnd = true;
         }
         else
         {
             if (!convo.IsFocused)
             {
                 convo.Unread++;
-                if (config.Messenger.Sound is >= 1 and <= 16) UIGlobals.PlayChatSoundEffect((uint)config.Messenger.Sound);
+                // A window you closed stays quiet. Its messages are still kept for when you open it again.
+                if (convo.Open && config.Messenger.Sound is >= 1 and <= 16) UIGlobals.PlayChatSoundEffect((uint)config.Messenger.Sound);
             }
         }
 
@@ -326,7 +350,8 @@ public sealed partial class Plugin
             .Split(' ', StringSplitOptions.RemoveEmptyEntries));
 
     /// <summary>Sends what is in the box, as a tell or to the channel. Only ever called from your Enter or Send.</summary>
-    private void SendFromMessenger(Conversation convo)
+    /// <param name="sure">You already saw the wrong chat warning.</param>
+    private void SendFromMessenger(Conversation convo, bool sure = false)
     {
         var text = CleanMessage(convo.Input);
         convo.FocusInput = true;
@@ -341,6 +366,9 @@ public sealed partial class Plugin
         var full = SendCommand(convo.Key) + text;
         if (Encoding.UTF8.GetByteCount(full) > MaxChatBytes) { convo.Status = "That message is too long for chat."; return; }
 
+        if (!sure && HoldForWarning(convo, text)) return;
+        convo.Warning = null;
+
         SendChat(full);
         if (convo.Sent.Count == 0 || convo.Sent[^1] != text) convo.Sent.Add(text);
         if (convo.Sent.Count > 50) convo.Sent.RemoveAt(0);
@@ -352,7 +380,7 @@ public sealed partial class Plugin
         convo.Check = ImCheck.None;
         convo.Draft = null;
         convo.Status = "";
-        convo.StickToBottom = true;
+        convo.GoToEnd = true;
         autocorrect?.Sync("", Environment.TickCount64);
     }
 

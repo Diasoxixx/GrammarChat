@@ -153,6 +153,7 @@ public sealed partial class Plugin : IDalamudPlugin
         NativeStep();
         GuardStep();
         FriendStep();
+        WrongChatStep();
         updateKeys.Update(config.Hotkeys, KeyDown, HotkeysEnabled);
         // Typing in another plugin's text box or a messenger window is handled while drawing those instead.
         var check = updateKeys.Pressed(HotkeyAction.Check) | Interlocked.Exchange(ref checkForUpdate, 0) == 1;
@@ -196,32 +197,16 @@ public sealed partial class Plugin : IDalamudPlugin
         var kind = message.LogKind;
         var party = kind is XivChatType.Party or XivChatType.CrossParty;
         var tell = kind is XivChatType.TellIncoming or XivChatType.TellOutgoing;
+        HearForWrongChat(message, ChatChannel.ByType(kind), tell);
         // Other channels only matter once you have opened a messenger window for them.
         var channel = party || tell || !config.Messenger.Enabled ? null : ChatChannel.ByType(kind);
         if (channel != null && !conversations.ContainsKey(channel.Key)) return;
         if (!party && !tell && channel == null) return;
 
-        var player = message.Sender.Payloads.OfType<PlayerPayload>().FirstOrDefault();
+        if (WhoSaid(message, party ? ChatChannel.ByKey(PartyKey) : channel) is not { } said) return;
+        var (target, speaker, mine) = said;
         var text = message.Message.TextValue;
-        string target;
-        string speaker;
-        bool mine;
-        if (party || channel != null)
-        {
-            target = channel?.Key ?? PartyKey;
-            speaker = player?.PlayerName ?? message.Sender.TextValue;
-            mine = PlayerState.CharacterName.Length > 0 && speaker.EndsWith(PlayerState.CharacterName, StringComparison.Ordinal);
-            if (party && !mine && player != null) partyLines[player.PlayerName] = text;
-        }
-        else
-        {
-            // On outgoing tells, "Sender" holds the player you are writing to.
-            var world = player?.World.ValueNullable?.Name.ToString();
-            if (player == null || string.IsNullOrEmpty(world)) return;
-            target = $"{player.PlayerName}@{world}";
-            mine = message.LogKind == XivChatType.TellOutgoing;
-            speaker = player.PlayerName;
-        }
+        if (party && !mine) partyLines[speaker] = text;
 
         // Find the window first, so its history is read before this message is written to the log.
         var convo = MessengerFor(target, tell, mine);
@@ -251,6 +236,23 @@ public sealed partial class Plugin : IDalamudPlugin
         lastMessage = (target, party ? $"{speaker}: {text}" : text);
         draft = null;
         if (party ? config.DraftPartyReplies : config.DraftReplies) DraftReply(target);
+    }
+
+    /// <summary>The conversation a chat message belongs to and who said it. A null channel means a tell. Null when that can't be read.</summary>
+    private static (string Target, string Speaker, bool Mine)? WhoSaid(IHandleableChatMessage message, ChatChannel? channel)
+    {
+        var player = message.Sender.Payloads.OfType<PlayerPayload>().FirstOrDefault();
+        if (channel != null)
+        {
+            var speaker = player?.PlayerName ?? message.Sender.TextValue;
+            var mine = PlayerState.CharacterName.Length > 0 && speaker.EndsWith(PlayerState.CharacterName, StringComparison.Ordinal);
+            return (channel.Key, speaker, mine);
+        }
+
+        // On outgoing tells, "Sender" holds the player you are writing to.
+        var world = player?.World.ValueNullable?.Name.ToString();
+        if (player == null || string.IsNullOrEmpty(world)) return null;
+        return ($"{player.PlayerName}@{world}", player.PlayerName, message.LogKind == XivChatType.TellOutgoing);
     }
 
     private void OnMenuOpened(IMenuOpenedArgs args)
@@ -440,7 +442,8 @@ public sealed partial class Plugin : IDalamudPlugin
     {
         autocorrect?.Ignore(word);
         if (config.IgnoredWords.Split(',', StringSplitOptions.TrimEntries).Contains(word, StringComparer.OrdinalIgnoreCase)) return;
-        config.IgnoredWords = config.IgnoredWords.TrimEnd().TrimEnd(',') + ", " + word.ToLowerInvariant();
+        var known = config.IgnoredWords.TrimEnd().TrimEnd(',');
+        config.IgnoredWords = (known.Length > 0 ? known + ", " : "") + word.ToLowerInvariant();
         PluginInterface.SavePluginConfig(config);
     }
 
@@ -576,6 +579,7 @@ public sealed partial class Plugin : IDalamudPlugin
         StepVoice();
         DrawExternal();
         DrawPopup();
+        DrawBarWarning();
         DrawAsk();
         DrawWindow();
         DrawMessenger();

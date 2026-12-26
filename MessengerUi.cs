@@ -175,7 +175,8 @@ public sealed partial class Plugin
         var status = convo.Status.Length > 0 ? convo.Status : valid ? convo.Check.Status : "";
         // The message row and two toolbar rows, plus whatever shows above them: suggestions, the draft and a status line.
         // Those wrap, so their height is worked out from their text.
-        var below = row * 3 + StatusHeight(status);
+        StepWarning(convo);
+        var below = row * 3 + StatusHeight(status) + WarningHeight(convo);
         // The "Review changes" panel, while it is open.
         if (options > 0 && config.ReviewChanges && convo.ReviewOpen) below += row * ReviewRows;
         // A note you keep on this contact (edited in the history browser) shows above the messages.
@@ -197,7 +198,8 @@ public sealed partial class Plugin
         if (ImGui.BeginChild($"##messages{convo.Key}", new Vector2(0, -(below + 2f + extra)), !settings.XimStyle))
         {
             ImGui.SetWindowFontScale(settings.FontScale);
-            convo.StickToBottom = ImGui.GetScrollY() >= ImGui.GetScrollMaxY() - 4f;
+            convo.StickToBottom = convo.GoToEnd || ImGui.GetScrollY() >= ImGui.GetScrollMaxY() - 4f;
+            convo.GoToEnd = false;
             DrawMessages(convo);
             // Not while you drag over text, or selecting upwards would keep jumping back down.
             var selecting = textSel.Dragging && textSel.Convo == convo;
@@ -408,6 +410,8 @@ public sealed partial class Plugin
             ImGui.TextWrapped(status);
             ImGui.PopStyleColor();
         }
+
+        DrawWarning(convo);
 
         // Put a replacement into the box. While it is being typed in, the box's callback does it instead.
         if (convo.PendingText != null && !convo.InputActive)
@@ -1063,7 +1067,7 @@ public sealed partial class Plugin
         ImGui.SameLine();
         if (Theme.PrimaryButton("Open##channel")) OpenConversation(channels[newChannel].Key);
 
-        var recent = history.Players().Where(p => !conversations.TryGetValue(p, out var c) || !c.Open).Take(8).ToArray();
+        var recent = history.RecentPlayers().Where(p => !conversations.TryGetValue(p, out var c) || !c.Open).Take(8).ToArray();
         if (recent.Length > 0)
         {
             Heading("Recent");

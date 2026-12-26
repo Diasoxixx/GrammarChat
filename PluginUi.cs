@@ -16,7 +16,7 @@ public sealed partial class Plugin
         ImGui.SetNextWindowSize(new Vector2(760, 620), ImGuiCond.FirstUseEver);
         ImGui.SetNextWindowSizeConstraints(new Vector2(620, 420), new Vector2(float.MaxValue, float.MaxValue));
         using var theme = Theme.Push(); // Popped after End, so other plugins keep their own look.
-        if (ImGui.Begin("Grammar Chat v0.49.1###GrammarChatUi", ref open))
+        if (ImGui.Begin("Grammar Chat v0.50.0###GrammarChatUi", ref open))
         {
             DrawBanner();
             if (config.UseAi && !Ai.Ready(config))
@@ -408,7 +408,7 @@ public sealed partial class Plugin
         Theme.Hint("Sort everyone by when you last talked, and read, search or export any conversation.");
 
         Heading("Conversations");
-        var players = history.Players();
+        var players = history.RecentPlayers();
         if (players.Length == 0)
         {
             Theme.Hint("No logs yet. They start with your next tell or party message.");
@@ -426,12 +426,16 @@ public sealed partial class Plugin
             ImGui.EndCombo();
         }
 
-        var lines = history.Lines(logPlayer);
+        // The newest part is enough here, and drawing a whole long log on every frame would slow the game down.
+        const int most = 200;
+        var total = history.Count(logPlayer);
+        var lines = history.LastLines(logPlayer, most);
+        if (total > most) Theme.Hint($"The newest {most} of {total:N0} messages. Open the history browser for all of them.");
         // A negative height fills the window, leaving room for the buttons.
         if (ImGui.BeginChild("##log", new Vector2(0, -46), true))
         {
             DrawConversation(lines, logPlayer, config.Messenger);
-            if (lines.Length != logCount) { ImGui.SetScrollHereY(1f); logCount = lines.Length; }
+            if (total != logCount) { ImGui.SetScrollHereY(1f); logCount = total; }
         }
 
         ImGui.EndChild();

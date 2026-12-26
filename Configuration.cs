@@ -170,6 +170,8 @@ public sealed class Configuration : AiOptions, IPluginConfiguration
     public bool CapitalizeFirstLetter { get; set; }
     public string Shortcuts { get; set; } = "";
     public bool AskBeforeReply { get; set; } = true;
+    /// <summary>Warn before a message that looks meant for someone else. Worked out on the PC, without the AI.</summary>
+    public bool WrongChatWarning { get; set; } = true;
     public bool DraftPartyReplies { get; set; }
     public bool DraftReplies { get; set; }
     public string ReplyPrompt { get; set; } = DefaultReplyPrompt;

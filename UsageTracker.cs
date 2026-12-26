@@ -44,7 +44,7 @@ public sealed class UsageTracker
         {
             if (File.Exists(path)) data = JsonSerializer.Deserialize<UsageData>(File.ReadAllText(path)) ?? new UsageData();
         }
-        catch (Exception e) when (e is IOException or JsonException) { }
+        catch (Exception e) when (e is IOException or JsonException or UnauthorizedAccessException) { }
     }
 
     public void Record(string responseJson)
@@ -92,12 +92,18 @@ public sealed class UsageTracker
         try
         {
             if (Path.GetDirectoryName(path) is { Length: > 0 } folder) Directory.CreateDirectory(folder);
-            File.WriteAllText(path, JsonSerializer.Serialize(data));
+            // Written next to it and swapped in, so a crash halfway never leaves a broken file (and a counter back at zero).
+            var temp = path + ".tmp";
+            File.WriteAllText(temp, JsonSerializer.Serialize(data));
+            File.Move(temp, path, true);
         }
-        catch (IOException) { }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            // Counting is not worth losing the answer over. It is saved with the next one.
+        }
     }
 
-    private static string Day() => DateTime.Now.ToString("yyyy-MM-dd");
+    private static string Day() => DateTime.Now.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
 
     private static double Number(JsonElement parent, string name) =>
         parent.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.Number ? value.GetDouble() : 0;

@@ -28,9 +28,15 @@ public sealed class ChatHistory(string directory) : IDisposable
 
     public const string Me = "Me";
 
+    /// <summary>
+    /// A moment as the logs write it. Always the same form, whatever calendar and separators the PC uses, because
+    /// sorting, searching by day and "last talked" all read it back.
+    /// </summary>
+    public static string Stamp(DateTime time) => time.ToString("yyyy-MM-dd HH:mm:ss", System.Globalization.CultureInfo.InvariantCulture);
+
     public void Add(string player, string speaker, string text)
     {
-        var line = $"{DateTime.Now:yyyy-MM-dd HH:mm:ss}\t{Clean(speaker)}\t{Clean(text)}";
+        var line = $"{Stamp(DateTime.Now)}\t{Clean(speaker)}\t{Clean(text)}";
         string path;
         lock (gate)
         {
@@ -82,6 +88,16 @@ public sealed class ChatHistory(string directory) : IDisposable
     public string[] Lines(string player)
     {
         lock (gate) return Load(player).ToArray();
+    }
+
+    /// <summary>The newest lines of a log, oldest first. Cheap, so it can be asked every frame.</summary>
+    public string[] LastLines(string player, int count)
+    {
+        lock (gate)
+        {
+            var lines = Load(player);
+            return lines.GetRange(Math.Max(0, lines.Count - count), Math.Min(count, lines.Count)).ToArray();
+        }
     }
 
     /// <summary>How many lines a log has. Cheap, so it can be asked every frame.</summary>
@@ -300,11 +316,27 @@ public sealed class ChatHistory(string directory) : IDisposable
         }
     }
 
+    private string[] recentPlayers = [];
+    private long recentPlayersAt = long.MinValue;
+
+    /// <summary>The same list, read from the disk at most every two seconds. For windows that ask on every frame.</summary>
+    public string[] RecentPlayers()
+    {
+        lock (gate)
+        {
+            var now = Environment.TickCount64;
+            if (recentPlayersAt != long.MinValue && now - recentPlayersAt < 2000) return recentPlayers;
+            recentPlayersAt = now;
+            return recentPlayers = Players();
+        }
+    }
+
     public void Delete(string player)
     {
         Flush();
         lock (gate)
         {
+            recentPlayersAt = long.MinValue;
             cache.Remove(player);
             File.Delete(PathFor(player));
         }

@@ -1,3 +1,24 @@
+# 0.50.0
+**Wrong chat warning.** Grammar Chat tells you when a message looks meant for someone else:
+- A tell just came in, you haven't answered it, and you're typing in a channel where nobody is talking.
+- A tell to one person starts with somebody else's name ("hey Aya, are you there").
+- Private words or an email address in a channel everyone can read.
+- A command that lost its slash ("p/ hello", "tell Aya Kai@Omega hi"), or a command typed in a messenger window.
+
+In a messenger window the message waits: press Enter again to send it anyway, or move it to the right person's window. In the game's chat bar a note shows above the bar, with a button that changes who it's for. It works without the AI, nothing leaves your PC, and nothing is sent by itself. It is on; turn it off in the Smart tab.
+
+Fixed:
+- Messenger windows go to the newest message when you send something, even if you had scrolled up.
+- A messenger window you closed no longer plays the new message sound.
+- Links that end in a bracket, like wiki pages for "Titan_(Hard)", open the right page.
+- "Test the connection" no longer fails for models that think before they answer.
+- Things you marked as done in Friend memory stay done when the same chat is read again.
+- Chat logs, usage and exports always write dates the same way. With some Windows languages (Thai, Persian, Finnish) the year or the time came out differently, which broke sorting and searching by day.
+- The Chat logs page shows the newest 200 messages instead of drawing the whole log on every frame, and the settings no longer read the log folder on every frame.
+- Turning the plugin off while the microphone is recording can no longer crash the game.
+- A usage counter that can't be saved no longer makes a check fail, and a crash while saving no longer resets it.
+- Local models that only close their "thinking" part no longer show it in suggestions.
+
 # 0.49.1
 - History browser: right-click someone in the people list to open them in the messenger, copy their name or delete the conversation. Deleting asks first, because it can't be undone, and can also remove your note and what is remembered about them. An open messenger window for them is emptied too.
 

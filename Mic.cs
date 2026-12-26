@@ -188,7 +188,7 @@ internal sealed class Mic : IDisposable
     {
         if (!running) return Wav.Build(Array.Empty<byte>(), Rate);
         running = false;
-        thread?.Join(500);
+        if (thread?.Join(2000) == false) return Wav.Build(Array.Empty<byte>(), Rate);
 
         // Stopping marks the buffer being filled as finished, with what it holds so far.
         waveInStop(handle);
@@ -200,6 +200,10 @@ internal sealed class Mic : IDisposable
     public void Dispose()
     {
         running = false;
+        // The recording thread uses these buffers, so it has to be out of them before they are freed.
+        // One stuck in a sound driver keeps them: a few lost kilobytes are better than a crash.
+        if (thread?.Join(2000) == false) return;
+        thread = null;
         if (handle == 0) return;
         waveInReset(handle);
         for (var i = 0; i < headers.Length; i++)
