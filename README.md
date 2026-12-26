@@ -28,7 +28,7 @@ A Dalamud plugin for Final Fantasy XIV that fixes the grammar in your messages, 
 ### Grammar check
 - Gives you 1 to 5 corrected versions of what you typed.
 - **Works in most text boxes:** the chat bar, the messenger windows, other plugins' text boxes, and the game's own boxes such as Party Finder comments, mail and search info.
-- **Review changes** compares your text with a suggestion word by word, so you can take only the changes you want.
+- **Review changes** compares your text with a suggestion word by word, so you can take only the changes you want. Point at a change to see why, when there is a simple rule for it.
 - **Keeps game words as they are:** slang like *mit*, *LB3* and *o7*, names from the game, the people you chat with, and your own word list.
 - Writing styles you can switch between, and prompts you can edit.
 - Optional checking while you type, first-letter capitals and offline autocorrect.
@@ -40,9 +40,51 @@ A Dalamud plugin for Final Fantasy XIV that fixes the grammar in your messages, 
 - **Sounds like me:** learns your style from your own past messages.
 - **Game-aware replies:** can mention your job, where you are, or that you're in a duty.
 
+### Today page
+- Shows who is waiting for your answer, which of your questions nobody answered, and who you talked to today.
+- Reads the chat logs on your PC, without the AI. Also `/gim today`.
+
+### What's new
+- Lists the latest features, each with its switch. The window starts there once after an update.
+
+### Backup
+- Keeps your settings, notes and reminders in one file, and puts them back. API keys and chat logs are left out.
+
+### Self-test
+- A page that shows what works in your game, with a report to copy that has no names, messages or keys.
+
+### Find a setting
+- A search box in the menu finds any setting and takes you to it.
+
+### Tone check
+- Warns when a message may sound harsh, with a second Enter to send it anyway. Off until you turn it on.
+
+### Say hello again
+- Shows friends you haven't talked to for a while on the Today page, with a line to start from that you change and send yourself.
+
+### Reminders
+- Finds plans with a day and time in your chats and offers to remind you, on the Today page. Or right-click a message, or type your own.
+
+### My mistakes
+- What you get wrong most, counted from the suggestions you take. Kept on your PC, no AI credit.
+
+### Catch me up
+- A short AI summary of what you missed in a messenger window, with what needs you first.
+- Off until you turn it on in the Smart tab, and only asked for when you press it.
+
+### Person card
+- Your note on someone, when you last talked and what about, and the topics that come up a lot.
+- Click a name on the Today page, or right-click someone in the game, the history browser or their messenger window.
+
+### Wrong chat warning
+- Tells you when a message looks meant for someone else, such as an answer to a tell typed in Free Company chat.
+- A messenger window waits for a second Enter, or moves the text to the right person. The chat bar shows a note above it.
+- Works without the AI, and nothing leaves your PC. Turn it off in the **Smart** tab.
+
 ### Messenger windows
 - Separate windows or tabs for tells, party, say, Free Company, linkshells and more.
 - A message box that wraps long text, with grammar check and reply drafts built in.
+- Quick phrases that fill in the name, place, job or time: "Hi {name}, I'm in {place}".
 - A private note for each contact, such as "raid lead, Tuesdays".
 
 ### Chat history
@@ -69,8 +111,10 @@ A Dalamud plugin for Final Fantasy XIV that fixes the grammar in your messages, 
 | `/grammar` | Opens the settings |
 | `/grammar <text>` | Checks that text |
 | `/grammar style <name>` | Switches writing style |
+| `/grammar replystyle <name>` | Switches reply style |
 | `/gim Name Surname@World` | Opens a messenger window for that player |
 | `/gim party` (or `say`, `fc`, `ls1`...) | Opens a messenger window for that channel |
+| `/gim today` | Shows who is waiting for your answer |
 
 ## Default shortcuts
 
@@ -92,8 +136,8 @@ You use your own account and key, and the service may charge you.
 ## Privacy
 
 - **Text you check goes to the service you chose.** With AI off, it goes to the public LanguageTool server, unless you set your own.
-- **Reply drafts** also send recent messages from that conversation, including what the other person wrote. **Ask the AI** and **Friend memory** send lines from your chat logs.
-- **Off until you turn them on:** checking while you type, automatic reply drafts, Sounds like me, game-aware replies, voice typing and Friend memory.
+- **Reply drafts** also send recent messages from that conversation, including what the other person wrote. **Ask the AI**, **Catch me up**, **Friend memory** and **Write with AI** (Say hello again) send lines from your chat logs. **Sounds like me** sends examples of your own messages.
+- **Off until you turn them on:** checking while you type, automatic reply drafts, Sounds like me, game-aware replies, voice typing, Friend memory, Catch me up, the tone check and Write with AI.
 - **Voice** is recorded only while you hold the key, then sent to the speech service you chose.
 - **Chat logs are on by default** and saved as plain text on your PC, along with your notes, settings and API keys. You can turn the logs off.
 - With an AI running on your own PC, your text stays there. Voice typing has its own service setting.

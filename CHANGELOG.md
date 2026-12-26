@@ -1,3 +1,83 @@
+# 0.63.0
+**Quick phrases that fill in.** Write {name}, {me}, {job}, {place}, {world} or {time} in a quick phrase, and it is filled in when you pick it: "Hi {name}, I'm in {place}". The Phrases menu shows the finished text, and it only goes in your message box. The list is under Quick phrases in the Messenger tab.
+
+**Why this change.** In Review changes, point at a change to see a short rule when there is one: "don't = do not", "their = it belongs to them", or "a sentence starts with a capital". Simple rules for English on your PC, without the AI. When it isn't sure, it says nothing.
+
+**Backup.** A new page that keeps your settings, styles, shortcuts, notes, reminders, mistakes and Friend memory in one file on your PC, and puts them back when you ask. Useful before a big change, or to move to another PC. API keys and chat logs are left out. Restoring first makes a copy of what you have, and keeps the API keys you typed.
+
+**What's new.** A page that lists the latest features, each with its on/off switch and a button that takes you to it. The window starts on it once after an update that adds something. It never opens by itself.
+
+**Self-test.** A new page that shows whether Grammar Chat works with your game: reading the chat bar and its channel, shortcuts, the microphone, your AI service, the logs and the reminder sound. "Copy report" makes a short text to share when something is wrong, without names, messages or keys. Nothing is sent to chat.
+
+**Find a setting.** A search box at the top of the menu. Type a word like "sound", "color" or "caps", and click a result to go straight to it.
+
+**Tone check.** Get a warning when a message may sound harsher than you mean: all capitals, insults, blaming, or a lone "whatever". A messenger window waits for a second Enter, and the chat bar shows a note above it. "Use small letters" fixes the capitals, and "Make it friendlier" asks the AI, only when you press it. The check itself is a set of simple rules for English on your PC. It is off; turn it on in the Smart tab.
+
+**Say hello again.** The Today page shows friends you used to talk to a lot and haven't for two weeks or more, with the last thing said. Press Write for a short line, change it as you like, and put it in your message box. You press Enter yourself. It works from the chat logs on your PC, without the AI. If you want, turn on a "Write with AI" button in the settings at the bottom of the page.
+
+**Reminders.** The Today page finds plans in your chats, like "raid tomorrow at 8" or "19:00 ST", and offers to remind you. You can also right-click a message in a messenger window, or type your own. A small window, a sound and a line only you see come up 10 minutes before, with "In 10 minutes" to put it off. Server time is turned into your own. It works on your PC without the AI, nothing is set until you press Remind me, and nothing is sent.
+
+**My mistakes.** A new page that shows what you get wrong most, counted from the grammar suggestions you take: words, missing capitals and punctuation, with a short rule for the ones people mix up (your and you're, then and than). "Fix as I type" adds a word to your autocorrect shortcuts. It stays on your PC, uses no AI credit, and keeps only the words, not your messages. Turn it off on the page itself.
+
+**Catch me up.** Come back to a busy chat and get a short summary: what needs you first, then plans and what people talked about. Turn it on in the Smart tab. A messenger window then offers it after 8 or more messages since you last wrote, and it is in the window's right-click menu. The messages go to your Reply model only when you press it, for a little credit, and nothing is sent to chat.
+
+**Person card.** A small window about someone you chat with: your note (type in it to change it), when you last talked and the last things you both said, what comes up a lot, when you mostly talk, and what Friend memory knows. Open it by clicking a name on the Today page, or by right-clicking someone in the game, the history browser or their messenger window. It comes from the chat logs on your PC, without the AI.
+
+**Today page.** A new first page in the window (or type /gim today):
+- Who is waiting for your answer, with what they said. Questions come first, and a "ty" or "see you" doesn't count.
+- Questions of yours that nobody answered yet, and everyone you talked to today.
+- With Friend memory on, what to ask your friends about.
+- Answer opens their window, Read opens the whole conversation, and Done takes them off the list until there is a new message.
+- It reads the chat logs on your PC, without the AI.
+
+**Wrong chat warning.** Grammar Chat tells you when a message looks meant for someone else:
+- A tell just came in, you haven't answered it, and you're typing in a channel where nobody is talking.
+- A tell to one person starts with somebody else's name ("hey Aya, are you there").
+- Private words or an email address in a channel everyone can read.
+- A command that lost its slash ("p/ hello", "tell Aya Kai@Omega hi"), or a command typed in a messenger window.
+
+In a messenger window the message waits: press Enter again to send it anyway, or move it to the right person's window. In the game's chat bar a note shows above the bar, with a button that changes who it's for. It works without the AI, nothing leaves your PC, and nothing is sent by itself. It is on; turn it off in the Smart tab.
+
+Fixed:
+- A tell that comes in while you are in another program counts as unread and plays its sound, also when its window was the last one you used in the game.
+- Pressing Enter in a messenger window while you aren't logged in keeps your message. Before, it was gone.
+- Review changes works for Japanese and Chinese. The whole message was one single change; now only what differs is.
+- A long change in Review changes no longer runs off the edge of the window. Point at it to read all of it.
+- A damaged file for reminders, mistakes, usage or Friend memory is kept next to the new one as ".broken". Before, it was overwritten and there was nothing left to rescue.
+- A chat message is no longer missing from your log when another program, or a second game client, is using that log at the same moment.
+- The Today page reads only the end of each chat log. Before, it read every recent log from start to finish each time a message came in while the window was open, which was slow with years of chat.
+- When a game update breaks one part of Grammar Chat, the other parts keep working. Before, one failure could stop the shortcuts too.
+- Rewrite and Translate work right away while a live grammar check is still running. Before, the click did nothing.
+- A person card no longer stays empty when that chat log was busy as you opened it.
+- OpenAI (GPT-5 and newer) and Gemini 2.5 Flash keys: with Thinking off, these models are now told not to think. They did it anyway, which made answers slow and sometimes cut them off.
+- Autocorrect shortcuts work for words on the ignored list. "brb=be right back", the example in the settings, did nothing because brb is on that list from the start.
+- Undoing a shortcut with Backspace sticks, instead of being replaced again at the next space.
+- Undoing "dont" to "don't" and the like is remembered after a restart too.
+- "Always keep" in Review changes saves the word without the comma or full stop after it, so it really is kept.
+- Raising "Messages shown" shows the older messages in windows that are already open.
+- "Click again to delete" is called off when you go to another page.
+- Voice typing with your own server no longer sends it the key you saved for a different custom AI server.
+- A note typed just before the game or the plugin closes is saved.
+- "Ask" on a friend reminder no longer ticks it off when the line did not fit in your message.
+- Forgetting someone while the AI was still reading your chat with them no longer brings the memory back.
+- A chat log that is open for writing in another program can still be read.
+- The history search no longer says "Searching..." forever after you close the window during a search.
+- Saying just "thank you" or "bye" with voice typing is typed now, instead of being thrown away as background noise.
+- /gim aya kai@omega opens Aya Kai@Omega, with the capitals the name really has.
+- "Copied" only shows when the text really is on the clipboard.
+- Something you told Friend memory to forget no longer comes back when it was reading that chat at the same moment.
+- A chat log that Windows won't let the plugin open no longer stops the message from reaching its window.
+- Messenger windows go to the newest message when you send something, even if you had scrolled up.
+- A messenger window you closed no longer plays the new message sound.
+- Links that end in a bracket, like wiki pages for "Titan_(Hard)", open the right page.
+- "Test the connection" no longer fails for models that think before they answer.
+- Things you marked as done in Friend memory stay done when the same chat is read again.
+- Chat logs, usage and exports always write dates the same way. With some Windows languages (Thai, Persian, Finnish) the year or the time came out differently, which broke sorting and searching by day.
+- The Chat logs page shows the newest 200 messages instead of drawing the whole log on every frame, and the settings no longer read the log folder on every frame.
+- Turning the plugin off while the microphone is recording can no longer crash the game.
+- A usage counter that can't be saved no longer makes a check fail, and a crash while saving no longer resets it.
+- Local models that only close their "thinking" part no longer show it in suggestions.
+
 # 0.49.1
 - History browser: right-click someone in the people list to open them in the messenger, copy their name or delete the conversation. Deleting asks first, because it can't be undone, and can also remove your note and what is remembered about them. An open messenger window for them is emptied too.
 

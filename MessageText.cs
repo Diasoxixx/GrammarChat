@@ -26,6 +26,8 @@ public sealed partial class Plugin
         public string? DownLink;
         public LogEntry? DownEntry;
         public string? ContextLink;
+        /// <summary>The message that was right-clicked.</summary>
+        public LogEntry? ContextEntry;
         public bool HitThisFrame;
     }
 
@@ -47,11 +49,19 @@ public sealed partial class Plugin
         {
             var end = match.Index + match.Length;
             // A full stop or bracket right after a link belongs to the sentence.
-            while (end > match.Index + 4 && ".,;:!?)]}'\"".Contains(text[end - 1])) end--;
+            while (end > match.Index + 4 && ".,;:!?)]}'\"".Contains(text[end - 1]) && !ClosesOwnBracket(text, match.Index, end)) end--;
             if (end - match.Index > 6) result.Add(new LinkSpan(match.Index, end));
         }
 
         return result;
+    }
+
+    /// <summary>True when the link ends with a bracket it opened itself, as in ".../wiki/Titan_(Hard)".</summary>
+    private static bool ClosesOwnBracket(string text, int start, int end)
+    {
+        if (text[end - 1] != ')') return false;
+        var link = text.AsSpan(start, end - start);
+        return link.Count('(') >= link.Count(')');
     }
 
     private static string? LinkAt(string text, List<LinkSpan> links, int cell)
@@ -246,17 +256,19 @@ public sealed partial class Plugin
         return builder.ToString();
     }
 
-    private static void CopyText(string text)
+    /// <summary>Copies the text. False when another program kept the clipboard busy.</summary>
+    private static bool CopyText(string text)
     {
-        if (text.Length == 0) return;
+        if (text.Length == 0) return true;
         // Another program can hold the clipboard for a moment, so try a few times before giving up quietly.
         for (var tries = 0; tries < 8; tries++)
         {
-            if (WinClipboard.TrySetText(text)) return;
+            if (WinClipboard.TrySetText(text)) return true;
             Thread.Sleep(4);
         }
 
         Log.Warning("Could not copy: another program is using the clipboard.");
+        return false;
     }
 
     /// <summary>Entries for the right-click menu: open or copy the link under the mouse, and copy the selected text.</summary>
@@ -269,6 +281,12 @@ public sealed partial class Plugin
         }
 
         if (HasSelection(convo) && ImGui.Selectable("Copy selected text")) CopyText(SelectedText(convo));
+        if (textSel.ContextEntry is { } entry && ImGui.Selectable("Remind me about this..."))
+        {
+            var sent = Today.When(entry.Time) ?? DateTime.Now;
+            var when = PlanTime.Find(entry.Text, sent, LocalOffset(sent));
+            NewReminder(entry.Text, convo.Key, when > DateTime.Now ? when : null);
+        }
     }
 
     /// <summary>A selection points at message numbers: drop it if the list changed under it.</summary>
@@ -415,7 +433,7 @@ public sealed partial class Plugin
         }
 
         if (hoverLink != null && !s.Dragging) Theme.Tip($"{hoverLink}\nClick to open");
-        if (over && ImGui.IsMouseClicked(ImGuiMouseButton.Right)) s.ContextLink = hoverLink;
+        if (over && ImGui.IsMouseClicked(ImGuiMouseButton.Right)) (s.ContextLink, s.ContextEntry) = (hoverLink, entry);
 
         if (over && ImGui.IsMouseClicked(ImGuiMouseButton.Left))
         {

@@ -28,9 +28,15 @@ public sealed class ChatHistory(string directory) : IDisposable
 
     public const string Me = "Me";
 
+    /// <summary>
+    /// A moment as the logs write it. Always the same form, whatever calendar and separators the PC uses, because
+    /// sorting, searching by day and "last talked" all read it back.
+    /// </summary>
+    public static string Stamp(DateTime time) => time.ToString("yyyy-MM-dd HH:mm:ss", System.Globalization.CultureInfo.InvariantCulture);
+
     public void Add(string player, string speaker, string text)
     {
-        var line = $"{DateTime.Now:yyyy-MM-dd HH:mm:ss}\t{Clean(speaker)}\t{Clean(text)}";
+        var line = $"{Stamp(DateTime.Now)}\t{Clean(speaker)}\t{Clean(text)}";
         string path;
         lock (gate)
         {
@@ -53,7 +59,8 @@ public sealed class ChatHistory(string directory) : IDisposable
             try
             {
                 Directory.CreateDirectory(directory);
-                File.AppendAllText(path, line + "\n", Encoding.UTF8);
+                // Another program, or a second game client, may be writing to it. The line waits instead of getting lost.
+                JsonFile.Patiently(() => { File.AppendAllText(path, line + "\n", Encoding.UTF8); return true; });
             }
             catch (Exception e)
             {
@@ -82,6 +89,16 @@ public sealed class ChatHistory(string directory) : IDisposable
     public string[] Lines(string player)
     {
         lock (gate) return Load(player).ToArray();
+    }
+
+    /// <summary>The newest lines of a log, oldest first. Cheap, so it can be asked every frame.</summary>
+    public string[] LastLines(string player, int count)
+    {
+        lock (gate)
+        {
+            var lines = Load(player);
+            return lines.GetRange(Math.Max(0, lines.Count - count), Math.Min(count, lines.Count)).ToArray();
+        }
     }
 
     /// <summary>How many lines a log has. Cheap, so it can be asked every frame.</summary>
@@ -194,6 +211,34 @@ public sealed class ChatHistory(string directory) : IDisposable
         return read.ToArray();
     }
 
+    /// <summary>The newest lines of a log, oldest first, reading only the end of the file: a log of many years stays quick.</summary>
+    private List<string> ReadLogEnd(string player, int count)
+    {
+        var path = PathFor(player);
+        if (!File.Exists(path)) return [];
+        using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+        for (var size = 64L * 1024; ; size *= 4)
+        {
+            var start = Math.Max(0, stream.Length - size);
+            stream.Position = start;
+            // The first line is most likely cut in half, maybe in the middle of a letter.
+            if (start > 0)
+            {
+                int next;
+                while ((next = stream.ReadByte()) >= 0 && next != '\n') { }
+            }
+
+            var lines = new List<string>();
+            using (var reader = new StreamReader(stream, Encoding.UTF8, true, 4096, leaveOpen: true))
+            {
+                while (reader.ReadLine() is { } line) lines.Add(line);
+            }
+
+            if (start > 0 && lines.Count < count) continue;
+            return lines.GetRange(Math.Max(0, lines.Count - count), Math.Min(count, lines.Count));
+        }
+    }
+
     /// <summary>Every message of the logs the filter accepts, oldest first. For a background thread.</summary>
     public List<(string Player, LogEntry Entry)> AllEntries(Func<string, bool> person, CancellationToken cancel = default)
     {
@@ -218,6 +263,29 @@ public sealed class ChatHistory(string directory) : IDisposable
 
         // Times are "yyyy-MM-dd HH:mm:ss", so comparing the text sorts by time. The sort is stable.
         return all.OrderBy(a => a.Entry.Time, StringComparer.Ordinal).ToList();
+    }
+
+    /// <summary>The newest lines of every tell log written to since then, oldest first. For a background thread.</summary>
+    public List<(string Player, IReadOnlyList<LogEntry> Lines)> Ends(DateTime since, int count)
+    {
+        Flush(500);
+        var ends = new List<(string Player, IReadOnlyList<LogEntry> Lines)>();
+        if (!Directory.Exists(directory)) return ends;
+        foreach (var file in new DirectoryInfo(directory).GetFiles("*.log"))
+        {
+            var player = Path.GetFileNameWithoutExtension(file.Name);
+            if (!player.Contains('@') || file.LastWriteTime < since) continue;
+            try
+            {
+                ends.Add((player, ReadLogEnd(player, count).Select(l => Parse(l, player)).OfType<LogEntry>().ToList()));
+            }
+            catch (IOException)
+            {
+                // Skipped this time.
+            }
+        }
+
+        return ends;
     }
 
     /// <summary>What you wrote yourself, oldest first: up to perLog from each log and total in all.</summary>
@@ -286,7 +354,7 @@ public sealed class ChatHistory(string directory) : IDisposable
 
     /// <summary>The last few messages as "Name: ..." and "Me: ..." lines, oldest first.</summary>
     public string Transcript(string player, int count) =>
-        string.Join('\n', Lines(player).TakeLast(count).Select(line => Parse(line, player)).OfType<LogEntry>()
+        string.Join('\n', LastLines(player, count).Select(line => Parse(line, player)).OfType<LogEntry>()
             .Select(e => $"{e.Speaker}: {e.Text}"));
 
     /// <summary>Players with a log, most recently active first.</summary>
@@ -300,11 +368,27 @@ public sealed class ChatHistory(string directory) : IDisposable
         }
     }
 
+    private string[] recentPlayers = [];
+    private long recentPlayersAt = long.MinValue;
+
+    /// <summary>The same list, read from the disk at most every two seconds. For windows that ask on every frame.</summary>
+    public string[] RecentPlayers()
+    {
+        lock (gate)
+        {
+            var now = Environment.TickCount64;
+            if (recentPlayersAt != long.MinValue && now - recentPlayersAt < 2000) return recentPlayers;
+            recentPlayersAt = now;
+            return recentPlayers = Players();
+        }
+    }
+
     public void Delete(string player)
     {
         Flush();
         lock (gate)
         {
+            recentPlayersAt = long.MinValue;
             cache.Remove(player);
             File.Delete(PathFor(player));
         }
@@ -316,8 +400,7 @@ public sealed class ChatHistory(string directory) : IDisposable
     private List<string> Load(string player)
     {
         if (cache.TryGetValue(player, out var lines)) return lines;
-        var path = PathFor(player);
-        lines = File.Exists(path) ? File.ReadAllLines(path, Encoding.UTF8).ToList() : [];
+        lines = ReadLogLines(player).ToList(); // Shared, so another program with the log open does not get in the way.
         return cache[player] = lines;
     }
 }

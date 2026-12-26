@@ -13,10 +13,11 @@ public sealed partial class Plugin
     private void DrawWindow()
     {
         if (!open) return;
-        ImGui.SetNextWindowSize(new Vector2(760, 620), ImGuiCond.FirstUseEver);
+        StepToday();
+        ImGui.SetNextWindowSize(new Vector2(760, 700), ImGuiCond.FirstUseEver);
         ImGui.SetNextWindowSizeConstraints(new Vector2(620, 420), new Vector2(float.MaxValue, float.MaxValue));
         using var theme = Theme.Push(); // Popped after End, so other plugins keep their own look.
-        if (ImGui.Begin("Grammar Chat v0.49.1###GrammarChatUi", ref open))
+        if (ImGui.Begin("Grammar Chat v0.63.0###GrammarChatUi", ref open))
         {
             DrawBanner();
             if (config.UseAi && !Ai.Ready(config))
@@ -24,6 +25,7 @@ public sealed partial class Plugin
 
             if (showGrammarTab) settingsPage = "Grammar";
             if (showMessengerTab) settingsPage = "Messenger";
+            if (showGrammarTab || showMessengerTab) settingFind = "";
             showGrammarTab = showMessengerTab = false;
 
             ImGui.PushStyleColor(ImGuiCol.ChildBg, Vector4.Zero);
@@ -31,13 +33,15 @@ public sealed partial class Plugin
             ImGui.EndChild();
             ImGui.SameLine();
             // Each page is its own child, so it remembers how far you scrolled.
-            var visible = ImGui.BeginChild($"##page{settingsPage}", Vector2.Zero, false);
+            var visible = ImGui.BeginChild(settingFind.Trim().Length > 0 ? "##found" : $"##page{settingsPage}", Vector2.Zero, false);
             ImGui.PopStyleColor();
             if (visible)
             {
                 ImGui.Dummy(new Vector2(0f, 1f));
                 ImGui.PushItemWidth(-Math.Min(200f, ImGui.GetContentRegionAvail().X * 0.42f)); // Leaves room for the labels on the right.
-                var changed = Pages().First(p => p.Name == settingsPage).Draw();
+                var changed = false;
+                if (settingFind.Trim().Length > 0) DrawFoundSettings();
+                else changed = Pages().First(p => p.Name == settingsPage).Draw();
                 ImGui.PopItemWidth();
                 if (changed) PluginInterface.SavePluginConfig(config);
             }
@@ -70,7 +74,9 @@ public sealed partial class Plugin
     /// <summary>The pages of the window. Drawing one returns true if a setting changed.</summary>
     private (string Name, FontAwesomeIcon Icon, Func<bool> Draw)[] Pages() => pages ??=
     [
+        (TodayPage, FontAwesomeIcon.CalendarDay, DrawTodayPage),
         ("Grammar", FontAwesomeIcon.SpellCheck, DrawGrammarTab),
+        (MistakesPage, FontAwesomeIcon.GraduationCap, DrawMistakesPage),
         ("Replies", FontAwesomeIcon.Reply, DrawRepliesTab),
         ("Smart", FontAwesomeIcon.Magic, DrawSmartTab),
         ("Messenger", FontAwesomeIcon.CommentDots, DrawMessengerTab),
@@ -79,6 +85,9 @@ public sealed partial class Plugin
         ("Keys", FontAwesomeIcon.Keyboard, DrawKeysTab),
         ("Connection", FontAwesomeIcon.Plug, DrawConnectionTab),
         ("Look", FontAwesomeIcon.Palette, DrawLookTab),
+        (BackupPage, FontAwesomeIcon.Save, DrawBackupPage),
+        (SelfTestPage, FontAwesomeIcon.Heartbeat, DrawSelfTestPage),
+        (WhatsNewPage, FontAwesomeIcon.Star, DrawWhatsNewPage),
     ];
 
     private float MenuWidth() => Pages().Max(p => ImGui.CalcTextSize(p.Name).X) + ToolIconWidth() + 38f;
@@ -88,12 +97,20 @@ public sealed partial class Plugin
         var dl = ImGui.GetWindowDrawList();
         var slot = ToolIconWidth();
         var size = new Vector2(ImGui.GetContentRegionAvail().X - 4f, ImGui.GetTextLineHeight() + 14f);
+        ImGui.SetNextItemWidth(size.X);
+        // Enter goes to the best match.
+        if (ImGui.InputTextWithHint("##settingFind", "Find a setting", ref settingFind, 60, ImGuiInputTextFlags.EnterReturnsTrue)
+            && FindSetting.Search(settingFind).FirstOrDefault() is { } best) GoToSetting(best);
         ImGui.PushStyleVar(ImGuiStyleVar.ItemSpacing, new Vector2(0f, 3f));
         foreach (var (name, icon, _) in Pages())
         {
             var pos = ImGui.GetCursorScreenPos();
-            if (ImGui.InvisibleButton($"##menu{name}", size)) settingsPage = name;
-            var chosen = settingsPage == name;
+            if (ImGui.InvisibleButton($"##menu{name}", size))
+            {
+                GoToPage(name);
+            }
+
+            var chosen = settingsPage == name && settingFind.Trim().Length == 0;
             var hovered = ImGui.IsItemHovered();
             if (chosen || hovered) dl.AddRectFilled(pos, pos + size, Theme.U(Theme.A(Theme.Violet, chosen ? 0.38f : 0.18f)), 6f, ImDrawFlags.None);
             if (chosen) dl.AddRectFilled(pos + new Vector2(0f, 6f), pos + new Vector2(3f, size.Y - 6f), Theme.U(Theme.Cyan), 2f, ImDrawFlags.None);
@@ -105,12 +122,85 @@ public sealed partial class Plugin
                 Theme.U(chosen ? Theme.Cyan : Theme.Dim), glyph);
             ImGui.PopFont();
             dl.AddText(new Vector2(pos.X + 18f + slot, pos.Y + 7f), Theme.U(chosen || hovered ? Theme.Bright : Theme.Body), name);
+            if (name == TodayPage && today.ForYou.Count > 0)
+            {
+                var count = today.ForYou.Count.ToString();
+                dl.AddText(new Vector2(pos.X + size.X - ImGui.CalcTextSize(count).X - 8f, pos.Y + 7f), Theme.U(Theme.Magenta), count);
+            }
+
+            if (name == WhatsNewPage && WhatsNew.AnyNew(config.NewsSeen))
+                dl.AddCircleFilled(new Vector2(pos.X + size.X - 12f, pos.Y + size.Y / 2f), 4f, Theme.U(Theme.Magenta));
         }
 
         ImGui.PopStyleVar();
     }
 
-    private static void Heading(string text) => Theme.Section(text);
+    private void GoToPage(string name)
+    {
+        settingsPage = name;
+        settingFind = "";
+        backupArmed = "";
+        confirmDelete = friendForgetArmed = mistakesClearArmed = false; // "Click again to delete" doesn't wait for you on another page.
+    }
+
+    // ---- Finding a setting ----
+
+    private string settingFind = "";
+    /// <summary>The section to scroll to and light up, until when.</summary>
+    private static string seekSection = "";
+    private static bool seekScroll;
+    private static long seekUntil;
+
+    private void GoToSetting(SettingEntry entry)
+    {
+        GoToPage(entry.Page);
+        seekSection = entry.Section;
+        seekScroll = true;
+        seekUntil = Environment.TickCount64 + 2500;
+    }
+
+    private void DrawFoundSettings()
+    {
+        var found = FindSetting.Search(settingFind);
+        Heading("Settings");
+        if (found.Count == 0) Theme.Hint("Nothing found. Try one word, like \"sound\" or \"color\".");
+        for (var i = 0; i < found.Count; i++)
+        {
+            var entry = found[i];
+            if (ImGui.Selectable($"{entry.Label}##found{i}")) GoToSetting(entry);
+            Colored(Theme.Dim, entry.Section.Length > 0 ? $"{entry.Page}, {entry.Section}" : entry.Page);
+            ImGui.Dummy(new Vector2(0f, 4f));
+        }
+    }
+
+    private static bool Seeking(string section) => section == seekSection && section.Length > 0 && Environment.TickCount64 < seekUntil;
+
+    /// <summary>Call right after drawing the section's title: scrolls to it once, and lights it up for a moment.</summary>
+    private static void ShowIfSought(string section)
+    {
+        if (!Seeking(section)) return;
+        if (seekScroll) { ImGui.SetScrollHereY(0.1f); seekScroll = false; }
+        var glow = Math.Clamp((seekUntil - Environment.TickCount64) / 2500f, 0f, 1f);
+        var top = ImGui.GetItemRectMin();
+        ImGui.GetWindowDrawList().AddRectFilled(top, new Vector2(top.X + ImGui.GetContentRegionAvail().X, ImGui.GetItemRectMax().Y), Theme.U(Theme.A(Theme.Cyan, 0.35f * glow)), 4f, ImDrawFlags.None);
+    }
+
+    private static void Heading(string text)
+    {
+        ImGui.BeginGroup();
+        Theme.Section(text);
+        ImGui.EndGroup();
+        ShowIfSought(text);
+    }
+
+    /// <summary>A part of a page that opens when you click it, or when the search leads there.</summary>
+    private static bool Foldout(string label)
+    {
+        if (Seeking(label) && seekScroll) ImGui.SetNextItemOpen(true);
+        var opened = ImGui.CollapsingHeader(label);
+        ShowIfSought(label);
+        return opened;
+    }
 
     /// <summary>
     /// A drop-down for the prompt replies use: your reply styles, then your grammar styles. Picking one saves it.
@@ -180,7 +270,7 @@ public sealed partial class Plugin
             ImGui.EndCombo();
         }
 
-        if (ImGui.CollapsingHeader("Edit or add a style"))
+        if (Foldout("Edit or add a style"))
         {
             var prompt = config.SystemPrompt;
             ImGui.TextUnformatted("System prompt");
@@ -206,7 +296,7 @@ public sealed partial class Plugin
         Heading("Review changes");
         var review = config.ReviewChanges;
         if (ImGui.Checkbox("Show the \"Review changes\" button with suggestions", ref review)) { config.ReviewChanges = review; changed = true; }
-        Theme.Hint("Compares your text with a suggestion word by word, so you can take changes one by one. " +
+        Theme.Hint("Compares your text with a suggestion word by word, so you can take changes one by one. Point at a change to see why, when there is a simple rule for it. " +
                    "Turning it off only hides the button: clicking a suggestion or using its shortcut still takes it whole.");
 
         Heading("Other text boxes");
@@ -278,7 +368,7 @@ public sealed partial class Plugin
 
         Heading("Model");
         changed |= ModelInput(config);
-        if (ImGui.CollapsingHeader("Advanced")) changed |= DrawAdvanced(config, new AiOptions());
+        if (Foldout("Advanced")) changed |= DrawAdvanced(config, new AiOptions());
         return changed;
     }
 
@@ -315,7 +405,7 @@ public sealed partial class Plugin
                 }
             }
         }
-        else if (ImGui.CollapsingHeader("Edit or add a reply style"))
+        else if (Foldout("Edit or add a reply style"))
         {
             var replyPrompt = config.ReplyPrompt;
             ImGui.TextUnformatted("Reply prompt");
@@ -338,7 +428,7 @@ public sealed partial class Plugin
 
         Heading("Model");
         changed |= ModelInput(config.Reply);
-        if (ImGui.CollapsingHeader("Advanced")) changed |= DrawAdvanced(config.Reply, new Configuration().Reply);
+        if (Foldout("Advanced")) changed |= DrawAdvanced(config.Reply, new Configuration().Reply);
         return changed;
     }
 
@@ -408,7 +498,7 @@ public sealed partial class Plugin
         Theme.Hint("Sort everyone by when you last talked, and read, search or export any conversation.");
 
         Heading("Conversations");
-        var players = history.Players();
+        var players = history.RecentPlayers();
         if (players.Length == 0)
         {
             Theme.Hint("No logs yet. They start with your next tell or party message.");
@@ -426,12 +516,16 @@ public sealed partial class Plugin
             ImGui.EndCombo();
         }
 
-        var lines = history.Lines(logPlayer);
+        // The newest part is enough here, and drawing a whole long log on every frame would slow the game down.
+        const int most = 200;
+        var total = history.Count(logPlayer);
+        var lines = history.LastLines(logPlayer, most);
+        if (total > most) Theme.Hint($"The newest {most} of {total:N0} messages. Open the history browser for all of them.");
         // A negative height fills the window, leaving room for the buttons.
         if (ImGui.BeginChild("##log", new Vector2(0, -46), true))
         {
             DrawConversation(lines, logPlayer, config.Messenger);
-            if (lines.Length != logCount) { ImGui.SetScrollHereY(1f); logCount = lines.Length; }
+            if (total != logCount) { ImGui.SetScrollHereY(1f); logCount = total; }
         }
 
         ImGui.EndChild();

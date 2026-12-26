@@ -1,3 +1,5 @@
+using System.Text.RegularExpressions;
+
 namespace GrammarChat;
 
 /// <summary>An AI service that speaks the OpenAI chat format (most of them do).</summary>
@@ -51,6 +53,20 @@ public static class Providers
         baseUrl = baseUrl.TrimEnd('/');
         if (baseUrl.EndsWith("/chat/completions", StringComparison.OrdinalIgnoreCase)) return baseUrl;
         return baseUrl + "/chat/completions";
+    }
+
+    /// <summary>
+    /// How to ask for no thinking, for models that otherwise think by themselves and use up the room for the answer.
+    /// Null when nothing should be sent. A model that refuses it is asked again without (see <see cref="AdjustForError"/>).
+    /// </summary>
+    public static string? LeastThinking(string provider, string model)
+    {
+        model = model.Trim().ToLowerInvariant();
+        if (provider == "google") return model.Contains("2.5-flash") ? "none" : null;
+        if (provider != "openai") return null;
+        // The first GPT-5 models can't stop thinking, only do very little of it. Later ones can.
+        if (Regex.IsMatch(model, @"^gpt-5(-mini|-nano)?(-\d{4}.*)?$")) return "minimal";
+        return Regex.IsMatch(model, @"^gpt-(5\.\d|6)") && !Regex.IsMatch(model, "pro|chat|codex") ? "none" : null;
     }
 
     /// <summary>

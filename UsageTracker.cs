@@ -40,11 +40,9 @@ public sealed class UsageTracker
     public UsageTracker(string path)
     {
         this.path = path;
-        try
-        {
-            if (File.Exists(path)) data = JsonSerializer.Deserialize<UsageData>(File.ReadAllText(path)) ?? new UsageData();
-        }
-        catch (Exception e) when (e is IOException or JsonException) { }
+        data = JsonFile.Read<UsageData>(path) ?? new UsageData();
+        data.Total ??= new Usage();
+        data.Today ??= new Usage();
     }
 
     public void Record(string responseJson)
@@ -91,13 +89,15 @@ public sealed class UsageTracker
     {
         try
         {
-            if (Path.GetDirectoryName(path) is { Length: > 0 } folder) Directory.CreateDirectory(folder);
-            File.WriteAllText(path, JsonSerializer.Serialize(data));
+            JsonFile.Save(path, JsonSerializer.Serialize(data));
         }
-        catch (IOException) { }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            // Counting is not worth losing the answer over. It is saved with the next one.
+        }
     }
 
-    private static string Day() => DateTime.Now.ToString("yyyy-MM-dd");
+    private static string Day() => DateTime.Now.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
 
     private static double Number(JsonElement parent, string name) =>
         parent.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.Number ? value.GetDouble() : 0;

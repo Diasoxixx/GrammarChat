@@ -60,7 +60,7 @@ public sealed partial class Plugin
         if (note.Length == 0) config.ContactNotes.Remove(key);
         else config.ContactNotes[key] = note;
         PluginInterface.SavePluginConfig(config);
-        noteDirty = false;
+        if (string.Equals(key, noteFor, StringComparison.OrdinalIgnoreCase)) noteDirty = false; // Not a note still being typed for someone else.
         shownKey = 0; // The list shows notes, so build it again.
     }
 
@@ -300,6 +300,7 @@ public sealed partial class Plugin
         // Closing frees the big conversation again.
         FlushNote(true);
         searchCancel?.Cancel();
+        if (searching) searchStatus = "";
         historyOpen = false;
         viewer = null;
         viewerAll = [];
@@ -527,6 +528,7 @@ public sealed partial class Plugin
         ImGui.Separator();
         if (config.Messenger.Enabled && ImGui.Selectable("Open in messenger")) OpenConversation(key);
         if (ImGui.Selectable("Read the conversation") && key != historyKey) SelectContact(key);
+        if (key.Contains('@') && ImGui.Selectable("Person card")) OpenCard(key);
         if (ImGui.Selectable("Copy name")) CopyText(key);
         ImGui.Separator();
         ImGui.PushStyleColor(ImGuiCol.Text, Theme.Magenta);
@@ -605,18 +607,30 @@ public sealed partial class Plugin
             convo.Recall = -1;
             convo.Recalled = null;
             convo.Unread = 0;
+            convo.CatchUp = null;
+            convo.CaughtUpTo = null;
         }
 
         contacts = contacts.Where(c => !string.Equals(c.Player, key, StringComparison.OrdinalIgnoreCase)).ToList();
         searchHits = searchHits.Where(h => !string.Equals(h.Player, key, StringComparison.OrdinalIgnoreCase)).ToList();
         askCited = askCited.Where(c => !string.Equals(c.Player, key, StringComparison.OrdinalIgnoreCase)).ToList();
-        historyDirty = true;
+        if (string.Equals(cardFor, key, StringComparison.OrdinalIgnoreCase)) { card = null; cardReadAt = 0; }
+        historyDirty = todayDirty = true;
+        quietFriends = quietFriends.Where(f => !string.Equals(f.Player, key, StringComparison.OrdinalIgnoreCase)).ToList();
+        plans = plans.Where(p => !string.Equals(p.Player, key, StringComparison.OrdinalIgnoreCase)).ToList();
+        quietReadAt = 0;
+        today = today with
+        {
+            ForYou = today.ForYou.Where(c => !string.Equals(c.Player, key, StringComparison.OrdinalIgnoreCase)).ToList(),
+            ForThem = today.ForThem.Where(c => !string.Equals(c.Player, key, StringComparison.OrdinalIgnoreCase)).ToList(),
+        };
 
         lock (friendGate) friendActivity.Remove(key); // Nothing left to learn from.
         if (!notesToo) return;
         if (noteFor == key) { noteFor = ""; noteDirty = false; }
         SaveNote(key, "");
-        lock (friendGate) friends.Remove(key);
+        if (string.Equals(cardFor, key, StringComparison.OrdinalIgnoreCase)) cardNoteDirty = false;
+        lock (friendGate) { friends.Remove(key); friendForgets++; }
         SaveFriends();
     }
 
@@ -832,7 +846,7 @@ public sealed partial class Plugin
         var list = entries.ToList();
         var text = new StringBuilder();
         text.AppendLine($"Chat history with {title}");
-        text.AppendLine($"Saved {DateTime.Now:yyyy-MM-dd HH:mm}, {list.Count:N0} messages");
+        text.AppendLine($"Saved {ChatHistory.Stamp(DateTime.Now)[..16]}, {list.Count:N0} messages");
         text.AppendLine();
         foreach (var e in list)
             text.AppendLine($"[{DateOf(e.Time)} {Clock(e.Time, settings)}] {(e.Mine ? myName : e.Speaker)}: {e.Text}");
@@ -843,8 +857,9 @@ public sealed partial class Plugin
     {
         if (historyKey == null) return;
         var entries = ShownOldestFirst().ToList();
-        CopyText(FormatConversation(ContactLabel(historyKey), entries));
-        historyStatus = $"Copied {entries.Count:N0} messages.";
+        historyStatus = CopyText(FormatConversation(ContactLabel(historyKey), entries))
+            ? $"Copied {entries.Count:N0} messages."
+            : "Could not copy: another program is using the clipboard. Try again.";
         exportedPath = null;
     }
 
@@ -858,7 +873,7 @@ public sealed partial class Plugin
             var folder = ExportFolder();
             Directory.CreateDirectory(folder);
             var safe = string.Concat(historyKey.Split(Path.GetInvalidFileNameChars()));
-            var path = Path.Combine(folder, $"{safe} {DateTime.Now:yyyy-MM-dd HHmmss}.txt");
+            var path = Path.Combine(folder, $"{safe} {ChatHistory.Stamp(DateTime.Now).Replace(":", "")}.txt");
             var entries = ShownOldestFirst().ToList();
             File.WriteAllText(path, FormatConversation(ContactLabel(historyKey), entries), Encoding.UTF8);
             exportedPath = path;

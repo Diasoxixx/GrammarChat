@@ -152,6 +152,8 @@ public sealed class Configuration : AiOptions, IPluginConfiguration
     /// <summary>A short note for a contact, such as "raid lead, Tuesdays". Keyed by the log name (Name@World, or the channel).</summary>
     public Dictionary<string, string> ContactNotes { get; set; } = new(StringComparer.OrdinalIgnoreCase);
     public bool SaveTellLogs { get; set; } = true;
+    /// <summary>Chats ticked off on the Today page: the time of the last message then, by Name@World.</summary>
+    public Dictionary<string, string> TodayDone { get; set; } = new(StringComparer.OrdinalIgnoreCase);
     public int HistoryMessages { get; set; } = 12;
     public ThemeSettings Look { get; set; } = new();
     public int TimeoutSeconds { get; set; } = 30;
@@ -170,11 +172,15 @@ public sealed class Configuration : AiOptions, IPluginConfiguration
     public bool CapitalizeFirstLetter { get; set; }
     public string Shortcuts { get; set; } = "";
     public bool AskBeforeReply { get; set; } = true;
+    /// <summary>Warn before a message that looks meant for someone else. Worked out on the PC, without the AI.</summary>
+    public bool WrongChatWarning { get; set; } = true;
     public bool DraftPartyReplies { get; set; }
     public bool DraftReplies { get; set; }
     public string ReplyPrompt { get; set; } = DefaultReplyPrompt;
     public AiOptions Reply { get; set; } = new() { Temperature = 0.7f };
     public int Version { get; set; } = 3;
+    /// <summary>The newest version you have opened the What's new page for.</summary>
+    public string NewsSeen { get; set; } = "";
 
     /// <summary>Moves saved settings forward. Returns true if anything changed.</summary>
     public bool Migrate()
@@ -226,6 +232,24 @@ public sealed class Configuration : AiOptions, IPluginConfiguration
     public bool VoiceCheckAfter { get; set; } = true;
     /// <summary>Remember what matters to each friend and remind you to follow up. Sends the new chat lines to your Reply model.</summary>
     public bool FriendMemory { get; set; }
+    /// <summary>Offer a summary of what you missed in messenger windows. Sends those messages to the model when you press it.</summary>
+    public bool CatchUp { get; set; }
+    /// <summary>Warn when a message may read as harsh, shouting or cold. Plain rules on the PC, no AI.</summary>
+    public bool ToneCheck { get; set; }
+    /// <summary>Count what the suggestions you take fixed (My mistakes page). Kept on the PC.</summary>
+    public bool TrackMistakes { get; set; } = true;
+    /// <summary>Offer reminders for plans found in chat (Today page). Worked out on the PC.</summary>
+    public bool FindPlans { get; set; } = true;
+    /// <summary>Show friends you haven't talked to for a while (Today page). Worked out on the PC.</summary>
+    public bool SayHello { get; set; } = true;
+    public int SayHelloDays { get; set; } = 14;
+    /// <summary>Offer to have the AI write the line. Sends the end of the last chat when you press it.</summary>
+    public bool SayHelloAi { get; set; }
+    /// <summary>Per person, the day until which they are not shown there.</summary>
+    public Dictionary<string, string> SayHelloSkip { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+    public int ReminderMinutes { get; set; } = 10;
+    public bool ReminderInChat { get; set; } = true;
+    public bool ReminderSound { get; set; } = true;
     public bool FriendNudgeInChat { get; set; } = true;
     public int FriendQuietMinutes { get; set; } = 10;
     /// <summary>Your keyboard shortcuts (Keys tab).</summary>

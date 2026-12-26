@@ -5,6 +5,7 @@ using Dalamud.Game.Chat;
 using Dalamud.Game.Text;
 using FFXIVClientStructs.FFXIV.Client.System.String;
 using FFXIVClientStructs.FFXIV.Client.UI;
+using Lumina.Excel.Sheets;
 
 namespace GrammarChat;
 
@@ -52,6 +53,22 @@ public sealed record ChatChannel(string Key, string Label, string Command, XivCh
         return list;
     }
 
+    /// <summary>The channel the game's chat bar is set to, by the game's own number for it. Null for tells (0) and unknown numbers.</summary>
+    public static ChatChannel? ByBarNumber(int number) => number switch
+    {
+        1 => ByKey("Say"),
+        2 => ByKey("Party"),
+        3 => ByKey("Alliance"),
+        4 => ByKey("Yell"),
+        5 => ByKey("Shout"),
+        6 => ByKey("FreeCompany"),
+        7 => ByKey("PvPTeam"),
+        8 => ByKey("Novice"),
+        >= 9 and <= 16 => ByKey($"CrossWorldLinkshell{number - 8}"),
+        >= 19 and <= 26 => ByKey($"Linkshell{number - 18}"),
+        _ => null,
+    };
+
     public static ChatChannel? ByKey(string key) => All.FirstOrDefault(c => c.Key == key);
 
     /// <summary>Called for every chat message in the game, so it is a lookup, not a search.</summary>
@@ -71,7 +88,8 @@ public sealed record ChatChannel(string Key, string Label, string Command, XivCh
 }
 
 /// <summary>The newest grammar check of a message box. It only counts while the box still holds For.</summary>
-public sealed record ImCheck(string For, IReadOnlyList<string> Options, string Status, bool Busy)
+/// <param name="Teaches">The options fix mistakes, so taking one counts on the My mistakes page. Not for rewrites, or when nothing was wrong.</param>
+public sealed record ImCheck(string For, IReadOnlyList<string> Options, string Status, bool Busy, bool Teaches = false)
 {
     public static readonly ImCheck None = new("", [], "", false);
 }
@@ -98,6 +116,8 @@ public sealed partial class Plugin
         public long FocusedAt;
         public bool FocusWindow;
         public bool StickToBottom = true;
+        /// <summary>You just sent something: go to the end once, even if you had scrolled up to read.</summary>
+        public bool GoToEnd;
         public int MyCount;
         public readonly Dictionary<string, int> SpeakerColors = new();
 
@@ -128,11 +148,18 @@ public sealed partial class Plugin
         public string Status = "";
         public bool Working;
         public string? Draft;
+        /// <summary>Why the message in the box looks meant for someone else, and the text and time that was said about.</summary>
+        public WrongChatWarning? Warning;
+        public string WarnedFor = "";
+        public long WarnedAt;
         /// <summary>The "Review changes" panel: open or not, which suggestion it compares, and what is taken so far.</summary>
         public bool ReviewOpen;
         public int ReviewIndex;
         public DiffReview? Review;
         public string Instruction = "";
+        /// <summary>The summary of what you missed, while it shows, and the newest message you were caught up to.</summary>
+        public CatchUpNote? CatchUp;
+        public volatile LogEntry? CaughtUpTo;
 
         // What you sent here, for Up and Down in the message box.
         public readonly List<string> Sent = [];
@@ -150,6 +177,14 @@ public sealed partial class Plugin
     private string? activeTab;
     private volatile bool messengerInputActive;
     private bool showMessengerTab;
+    /// <summary>You are in another program, so a window that has the focus in the game isn't being read.</summary>
+    private volatile bool gameInactive;
+
+    private unsafe void WindowStep()
+    {
+        var game = FFXIVClientStructs.FFXIV.Client.System.Framework.Framework.Instance();
+        gameInactive = game != null && game->WindowInactive;
+    }
 
     private Conversation GetConversation(string key)
     {
@@ -159,7 +194,7 @@ public sealed partial class Plugin
         {
             LoadHistory(created);
         }
-        catch (IOException e)
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
             Log.Warning(e, "Could not read the chat log");
         }
@@ -191,7 +226,7 @@ public sealed partial class Plugin
         foreach (var convo in conversationOrder)
         {
             try { LoadHistory(convo); }
-            catch (IOException e) { Log.Warning(e, "Could not read the chat log"); }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Log.Warning(e, "Could not read the chat log"); }
         }
     }
 
@@ -209,6 +244,7 @@ public sealed partial class Plugin
     private void CloseConversation(Conversation convo)
     {
         convo.Open = false;
+        convo.CatchUp = null;
         if (activeTab == convo.Key) activeTab = null;
         SaveOpenConversations();
     }
@@ -242,7 +278,7 @@ public sealed partial class Plugin
 
     private void AddToMessenger(Conversation convo, bool tell, bool mine, string speaker, string text, IHandleableChatMessage message)
     {
-        var entry = new LogEntry(DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss"), mine ? ChatHistory.Me : speaker, mine, text);
+        var entry = new LogEntry(ChatHistory.Stamp(DateTime.Now), mine ? ChatHistory.Me : speaker, mine, text);
         convo.Messages.Add(entry);
         if (!config.Messenger.ShowWholeConversation)
         {
@@ -266,13 +302,15 @@ public sealed partial class Plugin
         {
             convo.MyCount++;
             convo.Unread = 0;
+            convo.GoToEnd = true;
         }
         else
         {
-            if (!convo.IsFocused)
+            if (!convo.IsFocused || gameInactive)
             {
                 convo.Unread++;
-                if (config.Messenger.Sound is >= 1 and <= 16) UIGlobals.PlayChatSoundEffect((uint)config.Messenger.Sound);
+                // A window you closed stays quiet. Its messages are still kept for when you open it again.
+                if (convo.Open && config.Messenger.Sound is >= 1 and <= 16) UIGlobals.PlayChatSoundEffect((uint)config.Messenger.Sound);
             }
         }
 
@@ -284,7 +322,8 @@ public sealed partial class Plugin
     private static string? ParseConversationKey(string text)
     {
         var trimmed = text.Trim();
-        if (PlayerName.IsMatch(trimmed)) return trimmed;
+        // "aya kai@omega" is Aya Kai@Omega: otherwise the window and its log would keep the small letters.
+        if (PlayerName.IsMatch(trimmed)) return Regex.Replace(trimmed, @"(?:^|[ @])\p{Ll}", m => m.Value.ToUpperInvariant());
         return ChatChannel.Find(trimmed)?.Key;
     }
 
@@ -294,6 +333,13 @@ public sealed partial class Plugin
         if (args.Trim().Equals("history", StringComparison.OrdinalIgnoreCase))
         {
             OpenHistory();
+            return;
+        }
+
+        if (args.Trim().Equals("today", StringComparison.OrdinalIgnoreCase))
+        {
+            open = true;
+            GoToPage(TodayPage);
             return;
         }
 
@@ -311,7 +357,7 @@ public sealed partial class Plugin
         }
 
         if (ParseConversationKey(args) is { } key) OpenConversation(key);
-        else ChatGui.Print("Use /gim Name Surname@World, a channel such as party, say, fc or ls1, or /gim history.");
+        else ChatGui.Print("Use /gim Name Surname@World, a channel such as party, say, fc or ls1, /gim history or /gim today.");
     }
 
     // ---- Sending -----------------------------------------------------------------------------------------------
@@ -326,7 +372,8 @@ public sealed partial class Plugin
             .Split(' ', StringSplitOptions.RemoveEmptyEntries));
 
     /// <summary>Sends what is in the box, as a tell or to the channel. Only ever called from your Enter or Send.</summary>
-    private void SendFromMessenger(Conversation convo)
+    /// <param name="sure">You already saw the warning.</param>
+    private void SendFromMessenger(Conversation convo, bool sure = false)
     {
         var text = CleanMessage(convo.Input);
         convo.FocusInput = true;
@@ -341,7 +388,11 @@ public sealed partial class Plugin
         var full = SendCommand(convo.Key) + text;
         if (Encoding.UTF8.GetByteCount(full) > MaxChatBytes) { convo.Status = "That message is too long for chat."; return; }
 
-        SendChat(full);
+        if (!sure && HoldForWarning(convo, text)) return;
+        convo.Warning = null;
+
+        // Kept in the box when there is nowhere to send it to, instead of getting lost.
+        if (!ClientState.IsLoggedIn || !SendChat(full)) { convo.Status = "Not sent: you aren't in the game yet."; return; }
         if (convo.Sent.Count == 0 || convo.Sent[^1] != text) convo.Sent.Add(text);
         if (convo.Sent.Count > 50) convo.Sent.RemoveAt(0);
         convo.Recall = -1;
@@ -352,17 +403,18 @@ public sealed partial class Plugin
         convo.Check = ImCheck.None;
         convo.Draft = null;
         convo.Status = "";
-        convo.StickToBottom = true;
+        convo.GoToEnd = true;
         autocorrect?.Sync("", Environment.TickCount64);
     }
 
-    private static unsafe void SendChat(string text)
+    private static unsafe bool SendChat(string text)
     {
         var module = UIModule.Instance();
-        if (module == null) return;
+        if (module == null) return false;
         var utf8 = Utf8String.FromString(text);
         try { module->ProcessChatBoxEntry(utf8); }
         finally { utf8->Dtor(true); }
+        return true;
     }
 
     // ---- Grammar and replies in the message box -------------------------------------------------------------------
@@ -404,7 +456,7 @@ public sealed partial class Plugin
                 if (convo.CheckQuiet && checkedText.Correct) checkedText = checkedText with { Options = [], Note = "" };
                 var status = checkedText.Options.Count > 0 ? PickHint() + (checkedText.Note.Length > 0 ? " " + checkedText.Note : "")
                     : convo.CheckQuiet ? "" : checkedText.Note.Length > 0 ? checkedText.Note : "No problems found.";
-                convo.Check = new ImCheck(input, checkedText.Options, status, false);
+                convo.Check = new ImCheck(input, checkedText.Options, status, false, !checkedText.Correct);
             }
             catch (Exception) when (cancel.IsCancellationRequested)
             {
@@ -445,6 +497,32 @@ public sealed partial class Plugin
         return quickPhrases;
     }
 
+    /// <summary>What a part of a quick phrase, such as {name}, stands for right now. Call while drawing.</summary>
+    private string? PhrasePart(Conversation convo, string part)
+    {
+        try
+        {
+            return part switch
+            {
+                "name" when convo.Channel == null => Phrases.FirstName(convo.Key),
+                "name" => convo.Messages.LastOrDefault(m => !m.Mine) is { } last ? Phrases.FirstName(last.Speaker) : null,
+                "time" => DateTime.UtcNow.ToString("HH:mm", System.Globalization.CultureInfo.InvariantCulture) + " ST",
+                _ when !ClientState.IsLoggedIn => null,
+                "me" => Phrases.FirstName(PlayerState.CharacterName),
+                "job" => PlayerState.ClassJob.ValueNullable?.Name.ToString(),
+                "place" => DataManager.GetExcelSheet<TerritoryType>().GetRowOrDefault(ClientState.TerritoryType)?.PlaceName.ValueNullable?.Name.ToString(),
+                "world" => PlayerState.CurrentWorld.ValueNullable?.Name.ToString(),
+                _ => null,
+            };
+        }
+        catch (Exception e)
+        {
+            // The game can be in the middle of loading. The phrase works without it.
+            Log.Debug(e, "Could not fill in a phrase");
+            return null;
+        }
+    }
+
     /// <summary>Adds a phrase after what is already in the box.</summary>
     private void InsertPhrase(Conversation convo, string phrase)
     {
@@ -456,7 +534,7 @@ public sealed partial class Plugin
     /// <summary>Asks the AI to rewrite or translate what is in the box. The results come back as options, like a grammar check.</summary>
     private void StartMessengerRewrite(Conversation convo, string instruction)
     {
-        if (convo.Check.Busy && convo.Check.For == convo.Input) return;
+        // What was still running (often a live check) makes way: you just asked for this.
         var input = convo.Input;
         if (Grammar.Split(input) is not { } parts || string.IsNullOrWhiteSpace(parts.Body))
         {
@@ -497,13 +575,15 @@ public sealed partial class Plugin
     }
 
     /// <summary>Puts text in the message box. It is handled the next time the box is drawn.</summary>
-    private void SetMessengerText(Conversation convo, string text)
+    /// <returns>False when it does not fit in one chat message, and nothing changed.</returns>
+    private bool SetMessengerText(Conversation convo, string text)
     {
-        if (Encoding.UTF8.GetByteCount(text) > MessageLimit(convo)) { convo.Status = "That one is too long for chat."; return; }
+        if (Encoding.UTF8.GetByteCount(text) > MessageLimit(convo)) { convo.Status = "That one is too long for chat."; return false; }
         convo.PendingText = text;
         convo.LastChecked = text; // A suggestion you picked, a draft or an old message: no live check needed.
         convo.FocusInput = true;
         convo.Status = "";
+        return true;
     }
 
     private void DraftMessengerReply(Conversation convo, string instruction)

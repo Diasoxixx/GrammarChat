@@ -35,9 +35,15 @@ public static class Dictation
     public static string Key(Configuration config)
     {
         if (config.VoiceApiKey.Trim().Length > 0) return config.VoiceApiKey.Trim();
+        // "Custom" can be two different servers. A key only goes to the one it was saved for.
+        if (config.VoiceService == CustomId && !SameServer(config.VoiceUrl, config.CustomUrl)) return "";
         if (config.Provider == config.VoiceService) return config.ApiKey;
         return config.ProviderSlots.TryGetValue(config.VoiceService, out var slot) ? slot.ApiKey : "";
     }
+
+    private static bool SameServer(string one, string other) =>
+        Uri.TryCreate(one.Trim(), UriKind.Absolute, out var a) && Uri.TryCreate(other.Trim(), UriKind.Absolute, out var b)
+        && a.Scheme == b.Scheme && a.Host.Equals(b.Host, StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
     /// Words that help the service spell game names right. Speech-to-text reads this as earlier text, so it is kept short.
@@ -99,10 +105,12 @@ public static class Dictation
     }
 
     /// <summary>What the speech-to-text models often "hear" in silence. Thrown away instead of typed.</summary>
-    public static bool IsNoise(string text)
+    /// <param name="peak">The loudest moment, 0 to 1. "Thank you" said out loud is louder than the silence they hear it in.</param>
+    public static bool IsNoise(string text, float peak)
     {
         var plain = new string(text.Where(c => char.IsLetterOrDigit(c) || c == ' ').ToArray()).Trim().ToLowerInvariant();
-        return plain.Length == 0 || plain is "thank you" or "thanks for watching" or "thank you for watching" or "you" or "bye";
+        return plain.Length == 0 || plain is "thanks for watching" or "thank you for watching"
+               || (peak < 0.12f && plain is "thank you" or "you" or "bye");
     }
 
     /// <summary>Adds spoken text after what is already there, with one space between.</summary>

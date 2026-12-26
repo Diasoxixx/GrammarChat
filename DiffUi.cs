@@ -10,6 +10,8 @@ public sealed class DiffReview
     public string Option { get; }
     public List<DiffPart> Parts { get; }
     public bool[] Taken { get; }
+    /// <summary>A short rule for each change, or empty.</summary>
+    public string[] Why { get; }
 
     public DiffReview(string original, string option)
     {
@@ -17,6 +19,7 @@ public sealed class DiffReview
         Option = option;
         Parts = WordDiff.Compare(original, option);
         Taken = new bool[WordDiff.ChangeCount(Parts)];
+        Why = WhyChange.ForAll(Parts);
     }
 
     public int Count => Taken.Length;
@@ -54,12 +57,13 @@ public sealed partial class Plugin
         var style = ImGui.GetStyle();
         var space = ImGui.CalcTextSize(" ").X;
         var x = 0f;
+        var gap = space; // None after a character of a language without spaces.
         var change = 0;
 
         // Words flow left to right and go down a line when they would pass the edge.
         void Place(float w)
         {
-            if (x > 0f && x + w <= width) ImGui.SameLine(0f, space);
+            if (x > 0f && x + w <= width) ImGui.SameLine(0f, gap);
             else x = 0f;
         }
 
@@ -73,7 +77,8 @@ public sealed partial class Plugin
                     var w = ImGui.CalcTextSize(shown).X;
                     Place(w);
                     ImGui.TextUnformatted(shown);
-                    x += w + space;
+                    gap = token[^1] is ' ' or '\n' ? space : 0f;
+                    x += w + gap;
                     if (token.Contains('\n')) x = 0f; // A line break in the text starts a new line here too.
                 }
 
@@ -84,6 +89,9 @@ public sealed partial class Plugin
             var newText = part.New.Trim().Replace("\n", " / ");
             var label = oldText.Length == 0 ? $"+ {newText}" : newText.Length == 0 ? $"- {oldText}" : $"{oldText} > {newText}";
             var taken = review.Taken[change];
+            // A change longer than a line would run off the edge. The tip has all of it.
+            label = Fitted(label, width - style.FramePadding.X * 2);
+            if (gap == 0f) { gap = space; x += space; }
             var buttonWidth = ImGui.CalcTextSize(label).X + style.FramePadding.X * 2;
             Place(buttonWidth);
 
@@ -94,12 +102,13 @@ public sealed partial class Plugin
             ImGui.PushStyleColor(ImGuiCol.Text, Theme.Bright);
             if (ImGui.SmallButton($"{label}##{id}{change}")) review.Taken[change] = !taken;
             ImGui.PopStyleColor(4);
-            var mineWords = part.Old.Trim().Replace(",", " ");
+            // Without the punctuation around it: "cant," would never match the word "cant".
+            var mineWords = string.Join(' ', part.Old.Split([' ', '\n', ','], StringSplitOptions.RemoveEmptyEntries).Select(w => w.Trim('.', '!', '?', ';', ':', '"', '(', ')')).Where(w => w.Length > 0));
             if (mineWords.Length > 0 && ImGui.BeginPopupContextItem($"keep##{id}{change}"))
             {
-                if (ImGui.Selectable($"Always keep \"{Short(mineWords.Replace('\n', ' '))}\" (add to My words)"))
+                if (ImGui.Selectable($"Always keep \"{Short(mineWords)}\" (add to My words)"))
                 {
-                    LearnWord(mineWords.Replace('\n', ' '));
+                    LearnWord(mineWords);
                     review.Taken[change] = false;
                 }
 
@@ -107,9 +116,10 @@ public sealed partial class Plugin
             }
             if (ImGui.IsItemHovered())
             {
-                Theme.Tip(taken
+                var why = review.Why[change];
+                Theme.Tip((why.Length > 0 ? why + "\n\n" : "") + (taken
                     ? $"Taken. Click to keep your own words instead.\nYours: {(oldText.Length == 0 ? "(nothing)" : oldText)}\nRight-click: always keep your words."
-                    : $"Click to take this change.\nSuggested: {(newText.Length == 0 ? "(remove it)" : newText)}\nRight-click: always keep your words.");
+                    : $"Click to take this change.\nSuggested: {(newText.Length == 0 ? "(remove it)" : newText)}\nRight-click: always keep your words."));
             }
 
             x += buttonWidth + space;

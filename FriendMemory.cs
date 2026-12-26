@@ -64,6 +64,10 @@ public static class FriendMemory
         }
 
         if (!any) text.Append("(nothing yet)\n");
+        // Without this, reading the same chat again would bring back what you already followed up on.
+        var done = before.Where(f => f.Done).ToList();
+        if (done.Count > 0) text.Append("\nAlready followed up (do not list these again):\n");
+        foreach (var fact in done) text.Append("- ").Append(fact.Fact).Append('\n');
         text.Append("\nNew chat lines (oldest first):\n");
         foreach (var line in lines)
         {
@@ -106,6 +110,13 @@ public static class FriendMemory
                     Done = old?.Done ?? false,
                 });
                 if (facts.Count >= MaxFacts) break;
+            }
+
+            // Keep what you followed up on, newest first, while there is room: it still shows in the history browser.
+            foreach (var old in before.Where(b => b.Done).OrderByDescending(b => b.Noted, StringComparer.Ordinal))
+            {
+                if (facts.Count >= MaxFacts) break;
+                if (!facts.Any(f => string.Equals(f.Fact, old.Fact, StringComparison.OrdinalIgnoreCase))) facts.Add(old);
             }
 
             return facts;

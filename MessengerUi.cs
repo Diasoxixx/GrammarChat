@@ -162,7 +162,7 @@ public sealed partial class Plugin
     private void DrawConversationBody(Conversation convo)
     {
         var settings = config.Messenger;
-        if (ImGui.IsWindowFocused(ImGuiFocusedFlags.RootAndChildWindows))
+        if (!gameInactive && ImGui.IsWindowFocused(ImGuiFocusedFlags.RootAndChildWindows))
         {
             convo.FocusedAt = Environment.TickCount64;
             convo.Unread = 0;
@@ -175,7 +175,8 @@ public sealed partial class Plugin
         var status = convo.Status.Length > 0 ? convo.Status : valid ? convo.Check.Status : "";
         // The message row and two toolbar rows, plus whatever shows above them: suggestions, the draft and a status line.
         // Those wrap, so their height is worked out from their text.
-        var below = row * 3 + StatusHeight(status);
+        StepWarning(convo);
+        var below = row * 3 + StatusHeight(status) + WarningHeight(convo);
         // The "Review changes" panel, while it is open.
         if (options > 0 && config.ReviewChanges && convo.ReviewOpen) below += row * ReviewRows;
         // A note you keep on this contact (edited in the history browser) shows above the messages.
@@ -189,6 +190,7 @@ public sealed partial class Plugin
         }
 
         DrawFriendNudge(convo);
+        DrawCatchUp(convo);
 
         // The message box grows downward as the text wraps, and the message list gives up that room.
         convo.InputHeight = InputHeightFor(convo);
@@ -197,7 +199,8 @@ public sealed partial class Plugin
         if (ImGui.BeginChild($"##messages{convo.Key}", new Vector2(0, -(below + 2f + extra)), !settings.XimStyle))
         {
             ImGui.SetWindowFontScale(settings.FontScale);
-            convo.StickToBottom = ImGui.GetScrollY() >= ImGui.GetScrollMaxY() - 4f;
+            convo.StickToBottom = convo.GoToEnd || ImGui.GetScrollY() >= ImGui.GetScrollMaxY() - 4f;
+            convo.GoToEnd = false;
             DrawMessages(convo);
             // Not while you drag over text, or selecting upwards would keep jumping back down.
             var selecting = textSel.Dragging && textSel.Convo == convo;
@@ -207,6 +210,8 @@ public sealed partial class Plugin
                 DrawTextMenuItems(convo);
                 if (ImGui.Selectable("Copy conversation")) CopyText(ConversationText(convo));
                 if (ImGui.Selectable("Clear this window (the log is kept)")) { convo.Messages.Clear(); convo.Heights.Clear(); }
+                if (CatchUpReady && convo.Messages.Count > 0 && ImGui.Selectable("Catch me up")) { convo.CatchUp = null; StartCatchUp(convo); }
+                if (convo.Channel == null && ImGui.Selectable("Person card")) OpenCard(convo.Key);
                 if (ImGui.Selectable("View all history")) OpenHistory(convo.Key);
                 if (ImGui.Selectable(NoteFor(convo.Key).Length > 0 ? "Edit the note on this contact" : "Add a note to this contact")) OpenHistory(convo.Key);
                 if (ImGui.Selectable(settings.Fade ? "Stop fading when idle" : "Fade when idle"))
@@ -295,7 +300,7 @@ public sealed partial class Plugin
         var review = ReviewFor(ref convo.Review, convo.Input, options[Math.Clamp(convo.ReviewIndex, 0, options.Count - 1)]);
         if (DrawDiff(review, key, ImGui.GetContentRegionAvail().X - 8f) is { } result)
         {
-            SetMessengerText(convo, result);
+            TakeSuggestion(convo, result);
             convo.ReviewOpen = false;
             convo.Review = null;
         }
@@ -352,7 +357,7 @@ public sealed partial class Plugin
             {
                 if (WrappedChip($"##chip{index}", text, width))
                 {
-                    if (index < options) SetMessengerText(convo, convo.Check.Options[index]);
+                    if (index < options) TakeSuggestion(convo, convo.Check.Options[index]);
                     else if (convo.Draft is { } draft)
                     {
                         SetMessengerText(convo, draft);
@@ -408,6 +413,8 @@ public sealed partial class Plugin
             ImGui.TextWrapped(status);
             ImGui.PopStyleColor();
         }
+
+        DrawWarning(convo);
 
         // Put a replacement into the box. While it is being typed in, the box's callback does it instead.
         if (convo.PendingText != null && !convo.InputActive)
@@ -570,7 +577,12 @@ public sealed partial class Plugin
             {
                 for (var i = 0; i < phrases.Length; i++)
                 {
-                    if (ImGui.Selectable($"{Short(phrases[i])}##qp{i}")) InsertPhrase(convo, phrases[i]);
+                    // Shown the way it will be put in the box.
+                    var parts = Phrases.HasParts(phrases[i]);
+                    var phrase = parts ? Phrases.Fill(phrases[i], part => PhrasePart(convo, part)) : phrases[i];
+                    if (phrase.Length == 0) continue;
+                    if (ImGui.Selectable($"{Short(phrase)}##qp{i}")) InsertPhrase(convo, phrase);
+                    if (ImGui.IsItemHovered() && (parts || Short(phrase) != phrase)) Theme.Tip(parts ? $"{phrase}\n\nFrom: {phrases[i]}" : phrase);
                 }
 
                 ImGui.EndPopup();
@@ -674,7 +686,7 @@ public sealed partial class Plugin
 
         if (convo.Check.For != convo.Input) return;
         var pick = drawKeys.PickPressed();
-        if (pick >= 0 && pick < convo.Check.Options.Count) SetMessengerText(convo, convo.Check.Options[pick]);
+        if (pick >= 0 && pick < convo.Check.Options.Count) TakeSuggestion(convo, convo.Check.Options[pick]);
     }
 
     /// <summary>Up and Down bring back what you sent before, like a command line. Only while the box is empty or showing one.</summary>
@@ -799,7 +811,7 @@ public sealed partial class Plugin
         CheckSelection(convo);
         var clickedHere = ImGui.IsWindowHovered() && ImGui.IsMouseClicked(ImGuiMouseButton.Left);
         if (clickedHere) textSel.HitThisFrame = false;
-        if (ImGui.IsWindowHovered() && ImGui.IsMouseClicked(ImGuiMouseButton.Right)) textSel.ContextLink = null;
+        if (ImGui.IsWindowHovered() && ImGui.IsMouseClicked(ImGuiMouseButton.Right)) (textSel.ContextLink, textSel.ContextEntry) = (null, null);
         for (var i = first; i < count; i++)
         {
             var entry = convo.Messages[i];
@@ -1063,7 +1075,7 @@ public sealed partial class Plugin
         ImGui.SameLine();
         if (Theme.PrimaryButton("Open##channel")) OpenConversation(channels[newChannel].Key);
 
-        var recent = history.Players().Where(p => !conversations.TryGetValue(p, out var c) || !c.Open).Take(8).ToArray();
+        var recent = history.RecentPlayers().Where(p => !conversations.TryGetValue(p, out var c) || !c.Open).Take(8).ToArray();
         if (recent.Length > 0)
         {
             Heading("Recent");
@@ -1123,6 +1135,7 @@ public sealed partial class Plugin
         ImGui.TextUnformatted("One per line. Pick one from Phrases in a message window to add it.");
         var phrasesText = settings.QuickPhrases;
         if (ImGui.InputTextMultiline("##quickphrases", ref phrasesText, 3000, new Vector2(-1, 90))) { settings.QuickPhrases = phrasesText; changed = true; }
+        Theme.Hint("These are filled in when you pick a phrase, as in \"Hi {name}, I'm in {place}\":\n" + string.Join("\n", Phrases.Parts.Select(p => $"{{{p.Name}}} = {p.Means}")));
         Theme.Hint("In a message box: Up and Down bring back what you sent before. Rewrite changes the tone or translates what you typed, and shows the results like a grammar check.");
 
         Heading("Look");
@@ -1178,7 +1191,9 @@ public sealed partial class Plugin
         if (!settings.ShowWholeConversation)
         {
             var shown = settings.ShownMessages;
-            if (ImGui.SliderInt("Messages shown", ref shown, 20, 1000)) { settings.ShownMessages = shown; changed = true; }
+            if (ImGui.SliderInt("Messages shown", ref shown, 20, 1000)) { settings.ShownMessages = Math.Clamp(shown, 20, 1000); changed = true; }
+            // Open windows only hold what was asked for before, so read the rest.
+            if (ImGui.IsItemDeactivatedAfterEdit()) ReloadConversations();
         }
         var myName = settings.MyName;
         if (ImGui.InputText("My name in windows", ref myName, 30)) { settings.MyName = myName; changed = true; }

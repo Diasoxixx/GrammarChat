@@ -37,9 +37,10 @@ public static class Ai
     public static async Task<string> TestAsync(HttpClient http, Configuration config, CancellationToken token)
     {
         EnsureKey(config);
-        var options = new AiOptions { Model = config.Model, Temperature = 0f, MaxTokens = 20 };
+        var options = new AiOptions { Model = config.Model, Temperature = 0f, MaxTokens = 200 };
         var json = await CompleteAsync(http, config, options, "Reply with the single word OK.", "Test", token, retry: false).ConfigureAwait(false);
-        return ContentOf(json);
+        // Some models think first and can use up the room before they say anything. The service, key and model still work.
+        return CutOff(json) ? "(it was still thinking)" : ContentOf(json);
     }
 
     /// <summary>Extra text added to reply prompts (your voice, what is going on in the game). Empty when nothing applies.</summary>
@@ -193,6 +194,14 @@ public static class Ai
         return ContentOf(json);
     }
 
+    /// <summary>True when the answer stopped because it ran out of room.</summary>
+    private static bool CutOff(string json)
+    {
+        using var doc = JsonDocument.Parse(json);
+        return doc.RootElement.TryGetProperty("choices", out var choices) && choices.ValueKind == JsonValueKind.Array && choices.GetArrayLength() > 0
+               && choices[0].TryGetProperty("finish_reason", out var reason) && reason.ValueKind == JsonValueKind.String && reason.GetString() == "length";
+    }
+
     /// <summary>The text of a model's answer, kept on several lines.</summary>
     public static string ContentOf(string json)
     {
@@ -230,6 +239,7 @@ public static class Ai
         var effort = !config.Thinking ? "none" : config.ReasoningEffort == "default" ? "low" : config.ReasoningEffort;
         if (provider.OpenRouter) settings["reasoning"] = new { effort };
         else if (config.Thinking) settings["reasoning_effort"] = effort; // The usual name elsewhere; only sent when thinking is on.
+        else if (Providers.LeastThinking(provider.Id, config.Model) is { } least) settings["reasoning_effort"] = least;
 
         return await Net.WithTimeoutAsync(root, provider.Name, token, async cancel =>
         {
