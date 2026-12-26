@@ -209,6 +209,7 @@ public sealed partial class Plugin
                 DrawTextMenuItems(convo);
                 if (ImGui.Selectable("Copy conversation")) CopyText(ConversationText(convo));
                 if (ImGui.Selectable("Clear this window (the log is kept)")) { convo.Messages.Clear(); convo.Heights.Clear(); }
+                if (convo.Channel == null && ImGui.Selectable("Person card")) OpenCard(convo.Key);
                 if (ImGui.Selectable("View all history")) OpenHistory(convo.Key);
                 if (ImGui.Selectable(NoteFor(convo.Key).Length > 0 ? "Edit the note on this contact" : "Add a note to this contact")) OpenHistory(convo.Key);
                 if (ImGui.Selectable(settings.Fade ? "Stop fading when idle" : "Fade when idle"))

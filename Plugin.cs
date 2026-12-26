@@ -118,6 +118,10 @@ public sealed partial class Plugin : IDalamudPlugin
         Commands.RemoveHandler("/gim");
         Ai.Responded = null;
         StopSmart();
+        // A note typed in the last moment is still saved.
+        FlushNote(true);
+        SaveCardNote();
+        searchCancel?.Cancel();
         unload.Cancel();
         http.Dispose();
         history.Dispose();
@@ -277,6 +281,17 @@ public sealed partial class Plugin : IDalamudPlugin
                 Name = "Open in messenger",
                 PrefixChar = 'G',
                 OnClicked = _ => OpenConversation(target),
+            });
+        }
+
+        // Only for people there is something to show about.
+        if (NoteFor(target).Length > 0 || history.RecentPlayers().Contains(target, StringComparer.OrdinalIgnoreCase))
+        {
+            args.AddMenuItem(new MenuItem
+            {
+                Name = "Person card",
+                PrefixChar = 'G',
+                OnClicked = _ => OpenCard(target),
             });
         }
     }
@@ -584,6 +599,7 @@ public sealed partial class Plugin : IDalamudPlugin
         DrawWindow();
         DrawMessenger();
         DrawHistoryWindow();
+        DrawPersonCard();
     }
 
     private const float PopupTextWidth = 500f;

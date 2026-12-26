@@ -1,4 +1,6 @@
-# 0.51.0
+# 0.52.0
+**Person card.** A small window about someone you chat with: your note (type in it to change it), when you last talked and the last things you both said, what comes up a lot, when you mostly talk, and what Friend memory knows. Open it by clicking a name on the Today page, or by right-clicking someone in the game, the history browser or their messenger window. It comes from the chat logs on your PC, without the AI.
+
 **Today page.** A new first page in the window (or type /gim today):
 - Who is waiting for your answer, with what they said. Questions come first, and a "ty" or "see you" doesn't count.
 - Questions of yours that nobody answered yet, and everyone you talked to today.
@@ -15,6 +17,11 @@
 In a messenger window the message waits: press Enter again to send it anyway, or move it to the right person's window. In the game's chat bar a note shows above the bar, with a button that changes who it's for. It works without the AI, nothing leaves your PC, and nothing is sent by itself. It is on; turn it off in the Smart tab.
 
 Fixed:
+- A note typed just before the game or the plugin closes is saved.
+- "Ask" on a friend reminder no longer ticks it off when the line did not fit in your message.
+- Forgetting someone while the AI was still reading your chat with them no longer brings the memory back.
+- A chat log that is open for writing in another program can still be read.
+- The history search no longer says "Searching..." forever after you close the window during a search.
 - Saying just "thank you" or "bye" with voice typing is typed now, instead of being thrown away as background noise.
 - /gim aya kai@omega opens Aya Kai@Omega, with the capitals the name really has.
 - "Copied" only shows when the text really is on the clipboard.

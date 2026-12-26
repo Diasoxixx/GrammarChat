@@ -213,7 +213,7 @@ public sealed partial class Plugin
         foreach (var convo in conversationOrder)
         {
             try { LoadHistory(convo); }
-            catch (IOException e) { Log.Warning(e, "Could not read the chat log"); }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Log.Warning(e, "Could not read the chat log"); }
         }
     }
 
@@ -533,13 +533,15 @@ public sealed partial class Plugin
     }
 
     /// <summary>Puts text in the message box. It is handled the next time the box is drawn.</summary>
-    private void SetMessengerText(Conversation convo, string text)
+    /// <returns>False when it does not fit in one chat message, and nothing changed.</returns>
+    private bool SetMessengerText(Conversation convo, string text)
     {
-        if (Encoding.UTF8.GetByteCount(text) > MessageLimit(convo)) { convo.Status = "That one is too long for chat."; return; }
+        if (Encoding.UTF8.GetByteCount(text) > MessageLimit(convo)) { convo.Status = "That one is too long for chat."; return false; }
         convo.PendingText = text;
         convo.LastChecked = text; // A suggestion you picked, a draft or an old message: no live check needed.
         convo.FocusInput = true;
         convo.Status = "";
+        return true;
     }
 
     private void DraftMessengerReply(Conversation convo, string instruction)

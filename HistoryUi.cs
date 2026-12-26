@@ -300,6 +300,7 @@ public sealed partial class Plugin
         // Closing frees the big conversation again.
         FlushNote(true);
         searchCancel?.Cancel();
+        if (searching) searchStatus = "";
         historyOpen = false;
         viewer = null;
         viewerAll = [];
@@ -527,6 +528,7 @@ public sealed partial class Plugin
         ImGui.Separator();
         if (config.Messenger.Enabled && ImGui.Selectable("Open in messenger")) OpenConversation(key);
         if (ImGui.Selectable("Read the conversation") && key != historyKey) SelectContact(key);
+        if (key.Contains('@') && ImGui.Selectable("Person card")) OpenCard(key);
         if (ImGui.Selectable("Copy name")) CopyText(key);
         ImGui.Separator();
         ImGui.PushStyleColor(ImGuiCol.Text, Theme.Magenta);
@@ -610,6 +612,7 @@ public sealed partial class Plugin
         contacts = contacts.Where(c => !string.Equals(c.Player, key, StringComparison.OrdinalIgnoreCase)).ToList();
         searchHits = searchHits.Where(h => !string.Equals(h.Player, key, StringComparison.OrdinalIgnoreCase)).ToList();
         askCited = askCited.Where(c => !string.Equals(c.Player, key, StringComparison.OrdinalIgnoreCase)).ToList();
+        if (string.Equals(cardFor, key, StringComparison.OrdinalIgnoreCase)) { card = null; cardReadAt = 0; }
         historyDirty = todayDirty = true;
         today = today with
         {
@@ -621,7 +624,8 @@ public sealed partial class Plugin
         if (!notesToo) return;
         if (noteFor == key) { noteFor = ""; noteDirty = false; }
         SaveNote(key, "");
-        lock (friendGate) friends.Remove(key);
+        if (string.Equals(cardFor, key, StringComparison.OrdinalIgnoreCase)) cardNoteDirty = false;
+        lock (friendGate) { friends.Remove(key); friendForgets++; }
         SaveFriends();
     }
 

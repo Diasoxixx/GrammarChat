@@ -371,8 +371,7 @@ public sealed class ChatHistory(string directory) : IDisposable
     private List<string> Load(string player)
     {
         if (cache.TryGetValue(player, out var lines)) return lines;
-        var path = PathFor(player);
-        lines = File.Exists(path) ? File.ReadAllLines(path, Encoding.UTF8).ToList() : [];
+        lines = ReadLogLines(player).ToList(); // Shared, so another program with the log open does not get in the way.
         return cache[player] = lines;
     }
 }

@@ -91,7 +91,7 @@ public sealed partial class Plugin
             foreach (var chat in list.ForThem) DrawOpenChat(chat, "Open");
         }
 
-        DrawTodayReminders(list);
+        DrawTodayReminders();
 
         if (list.TalkedToday.Count > 0)
         {
@@ -114,8 +114,8 @@ public sealed partial class Plugin
         return false;
     }
 
-    /// <summary>Things friends told you that are due to ask about (Friend memory), for people not listed above.</summary>
-    private void DrawTodayReminders(TodayList list)
+    /// <summary>Things friends told you that are due to ask about (Friend memory).</summary>
+    private void DrawTodayReminders()
     {
         if (!config.FriendMemory) return;
         List<string> names;
@@ -159,7 +159,8 @@ public sealed partial class Plugin
         ImGui.PushStyleColor(ImGuiCol.Text, Theme.Cyan);
         ImGui.TextUnformatted(ShortName(chat.Player));
         ImGui.PopStyleColor();
-        if (ImGui.IsItemHovered()) Theme.Tip(NoteFor(chat.Player) is { Length: > 0 } note ? $"{chat.Player}\n{note}" : chat.Player);
+        if (ImGui.IsItemHovered()) Theme.Tip($"{chat.Player}\n{(NoteFor(chat.Player) is { Length: > 0 } note ? note + "\n" : "")}Click for their card");
+        if (ImGui.IsItemClicked()) OpenCard(chat.Player);
         ImGui.SameLine();
         Colored(Theme.Dim, Today.When(chat.Last.Time) is { } when ? Ago(when) : chat.Last.Time);
         if (ImGui.IsItemHovered()) Theme.Tip(Moment(chat.Last.Time, config.Messenger));

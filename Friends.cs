@@ -18,6 +18,8 @@ public sealed partial class Plugin
     private readonly HashSet<string> friendSnoozed = new(StringComparer.OrdinalIgnoreCase);
     private readonly HashSet<string> friendNudged = new(StringComparer.OrdinalIgnoreCase);
     private volatile bool friendLearning;
+    /// <summary>Goes up when a whole person, or everyone, is forgotten. Guarded by friendGate.</summary>
+    private int friendForgets;
     private volatile string friendStatus = "";
     private long friendCheckedAt;
     private bool friendForgetArmed;
@@ -114,6 +116,8 @@ public sealed partial class Plugin
         {
             try
             {
+                int forgets;
+                lock (friendGate) forgets = friendForgets;
                 var entry = FriendFor(key) ?? new FriendEntry();
                 var all = history.AllEntries(p => string.Equals(p, key, StringComparison.OrdinalIgnoreCase), unload.Token).Select(e => e.Entry).ToList();
                 var fresh = all.Where(e => string.CompareOrdinal(e.Time, entry.LearnedUpTo) > 0).ToList();
@@ -143,9 +147,11 @@ public sealed partial class Plugin
                     var left = friends.GetValueOrDefault(key)?.Facts ?? [];
                     var forgotten = known.Where(k => left.All(c => c.Fact != k)).ToHashSet(StringComparer.OrdinalIgnoreCase);
                     facts.RemoveAll(f => forgotten.Contains(f.Fact));
+                    // The same goes for a whole person.
+                    if (forgets != friendForgets) { friendStatus = ""; return; }
+                    friends[key] = new FriendEntry { Facts = facts, LearnedUpTo = fresh[^1].Time };
                 }
 
-                lock (friendGate) friends[key] = new FriendEntry { Facts = facts, LearnedUpTo = fresh[^1].Time };
                 SaveFriends();
                 friendStatus = facts.Count == 0 ? $"Nothing worth remembering about {name} yet." : $"Remembering {facts.Count} thing{(facts.Count == 1 ? "" : "s")} about {name}.";
             }
@@ -198,8 +204,8 @@ public sealed partial class Plugin
         ImGui.SameLine();
         if (Theme.Quiet($"Ask##fask{convo.Key}"))
         {
-            SetMessengerText(convo, convo.Input.Length == 0 ? fact.Ask : convo.Input.TrimEnd() + " " + fact.Ask);
-            MarkFriendDone(convo.Key, fact);
+            // Only followed up on when it went into the box.
+            if (SetMessengerText(convo, convo.Input.Length == 0 ? fact.Ask : convo.Input.TrimEnd() + " " + fact.Ask)) MarkFriendDone(convo.Key, fact);
         }
 
         if (ImGui.IsItemHovered()) Theme.Tip($"Put \"{fact.Ask}\" in the message box (not sent)");
@@ -276,7 +282,7 @@ public sealed partial class Plugin
         {
             if (friendForgetArmed)
             {
-                lock (friendGate) friends.Clear();
+                lock (friendGate) { friends.Clear(); friendForgets++; }
                 SaveFriends();
                 friendStatus = "Everything was forgotten.";
             }

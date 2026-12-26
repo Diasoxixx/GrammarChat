@@ -44,6 +44,10 @@ A Dalamud plugin for Final Fantasy XIV that fixes the grammar in your messages, 
 - Shows who is waiting for your answer, which of your questions nobody answered, and who you talked to today.
 - Reads the chat logs on your PC, without the AI. Also `/gim today`.
 
+### Person card
+- Your note on someone, when you last talked and what about, and the topics that come up a lot.
+- Click a name on the Today page, or right-click someone in the game, the history browser or their messenger window.
+
 ### Wrong chat warning
 - Tells you when a message looks meant for someone else, such as an answer to a tell typed in Free Company chat.
 - A messenger window waits for a second Enter, or moves the text to the right person. The chat bar shows a note above it.
