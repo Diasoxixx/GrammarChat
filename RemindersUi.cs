@@ -69,7 +69,7 @@ public sealed partial class Plugin
     {
         if (remindersShown.Count == 0) return;
         var screen = ImGui.GetMainViewport();
-        ImGui.SetNextWindowPos(screen.Pos + new Vector2(screen.Size.X / 2f, 90f), ImGuiCond.Appearing, new Vector2(0.5f, 0f));
+        ImGui.SetNextWindowPos(screen.Pos + new Vector2(screen.Size.X / 2f, 150f), ImGuiCond.Appearing, new Vector2(0.5f, 0f));
         ImGui.SetNextWindowSize(new Vector2(380, 0), ImGuiCond.Always);
         using var theme = Theme.Push();
         ImGui.PushStyleColor(ImGuiCol.Border, Theme.A(Theme.Magenta, 0.75f));
@@ -131,7 +131,7 @@ public sealed partial class Plugin
         reminderPlayer = player;
         reminderWhen = when?.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture) ?? "";
         open = true;
-        settingsPage = TodayPage;
+        GoToPage(TodayPage);
     }
 
     private void DrawPlans()
@@ -228,7 +228,7 @@ public sealed partial class Plugin
     private bool DrawReminderSettings()
     {
         var changed = false;
-        if (!ImGui.CollapsingHeader("Reminder settings")) return false;
+        if (!Foldout("Reminder settings")) return false;
         var find = config.FindPlans;
         if (ImGui.Checkbox("Look for plans in my chats", ref find)) { config.FindPlans = find; changed = true; }
         Theme.Hint("Finds a day and time in recent messages, like \"raid tomorrow at 8\", and offers a reminder here. On your PC, without the AI. Nothing is set until you press Remind me.");

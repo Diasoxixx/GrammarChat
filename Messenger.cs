@@ -330,7 +330,7 @@ public sealed partial class Plugin
         if (args.Trim().Equals("today", StringComparison.OrdinalIgnoreCase))
         {
             open = true;
-            settingsPage = TodayPage;
+            GoToPage(TodayPage);
             return;
         }
 

@@ -1,4 +1,6 @@
-# 0.57.0
+# 0.58.0
+**Find a setting.** A search box at the top of the menu. Type a word like "sound", "color" or "caps", and click a result to go straight to it.
+
 **Tone check.** Get a warning when a message may sound harsher than you mean: all capitals, insults, blaming, or a lone "whatever". A messenger window waits for a second Enter, and the chat bar shows a note above it. "Use small letters" fixes the capitals, and "Make it friendlier" asks the AI, only when you press it. The check itself is a set of simple rules for English on your PC. It is off; turn it on in the Smart tab.
 
 **Say hello again.** The Today page shows friends you used to talk to a lot and haven't for two weeks or more, with the last thing said. Press Write for a short line, change it as you like, and put it in your message box. You press Enter yourself. It works from the chat logs on your PC, without the AI. If you want, turn on a "Write with AI" button in the settings at the bottom of the page.

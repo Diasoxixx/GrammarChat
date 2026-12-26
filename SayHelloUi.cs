@@ -197,7 +197,7 @@ public sealed partial class Plugin
     private bool DrawSayHelloSettings()
     {
         var changed = false;
-        if (!ImGui.CollapsingHeader("Say hello again settings")) return false;
+        if (!Foldout("Say hello again settings")) return false;
         var on = config.SayHello;
         if (ImGui.Checkbox("Show friends I haven't talked to for a while", ref on)) { config.SayHello = on; quietReadAt = 0; changed = true; }
         Theme.Hint("People you talked to on several days, found in the chat logs on your PC, without the AI. You change the line and send it yourself.");

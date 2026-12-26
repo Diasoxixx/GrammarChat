@@ -616,6 +616,9 @@ public sealed partial class Plugin
         askCited = askCited.Where(c => !string.Equals(c.Player, key, StringComparison.OrdinalIgnoreCase)).ToList();
         if (string.Equals(cardFor, key, StringComparison.OrdinalIgnoreCase)) { card = null; cardReadAt = 0; }
         historyDirty = todayDirty = true;
+        quietFriends = quietFriends.Where(f => !string.Equals(f.Player, key, StringComparison.OrdinalIgnoreCase)).ToList();
+        plans = plans.Where(p => !string.Equals(p.Player, key, StringComparison.OrdinalIgnoreCase)).ToList();
+        quietReadAt = 0;
         today = today with
         {
             ForYou = today.ForYou.Where(c => !string.Equals(c.Player, key, StringComparison.OrdinalIgnoreCase)).ToList(),
