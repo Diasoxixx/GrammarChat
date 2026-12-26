@@ -44,6 +44,9 @@ A Dalamud plugin for Final Fantasy XIV that fixes the grammar in your messages, 
 - Shows who is waiting for your answer, which of your questions nobody answered, and who you talked to today.
 - Reads the chat logs on your PC, without the AI. Also `/gim today`.
 
+### My mistakes
+- What you get wrong most, counted from the suggestions you take. Kept on your PC, no AI credit.
+
 ### Catch me up
 - A short AI summary of what you missed in a messenger window, with what needs you first.
 - Off until you turn it on in the Smart tab, and only asked for when you press it.

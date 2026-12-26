@@ -1,4 +1,6 @@
-# 0.53.0
+# 0.54.0
+**My mistakes.** A new page that shows what you get wrong most, counted from the grammar suggestions you take: words, missing capitals and punctuation, with a short rule for the ones people mix up (your and you're, then and than). "Fix as I type" adds a word to your autocorrect shortcuts. It stays on your PC, uses no AI credit, and keeps only the words, not your messages. Turn it off on the page itself.
+
 **Catch me up.** Come back to a busy chat and get a short summary: what needs you first, then plans and what people talked about. Turn it on in the Smart tab. A messenger window then offers it after 8 or more messages since you last wrote, and it is in the window's right-click menu. The messages go to your Reply model only when you press it, for a little credit, and nothing is sent to chat.
 
 **Person card.** A small window about someone you chat with: your note (type in it to change it), when you last talked and the last things you both said, what comes up a lot, when you mostly talk, and what Friend memory knows. Open it by clicking a name on the Today page, or by right-clicking someone in the game, the history browser or their messenger window. It comes from the chat logs on your PC, without the AI.
@@ -19,6 +21,10 @@
 In a messenger window the message waits: press Enter again to send it anyway, or move it to the right person's window. In the game's chat bar a note shows above the bar, with a button that changes who it's for. It works without the AI, nothing leaves your PC, and nothing is sent by itself. It is on; turn it off in the Smart tab.
 
 Fixed:
+- Autocorrect shortcuts work for words on the ignored list. "brb=be right back", the example in the settings, did nothing because brb is on that list from the start.
+- Undoing a shortcut with Backspace sticks, instead of being replaced again at the next space.
+- Undoing "dont" to "don't" and the like is remembered after a restart too.
+- "Always keep" in Review changes saves the word without the comma or full stop after it, so it really is kept.
 - Raising "Messages shown" shows the older messages in windows that are already open.
 - "Click again to delete" is called off when you go to another page.
 - Voice typing with your own server no longer sends it the key you saved for a different custom AI server.

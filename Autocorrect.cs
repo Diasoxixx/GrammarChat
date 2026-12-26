@@ -55,6 +55,8 @@ public sealed class Autocorrect
     private string? expected;
     private long expectedUntil;
     private (string After, string Original, string Fixed, bool Learn)? undo;
+    /// <summary>Where a fix was just undone, so finishing the same word again doesn't bring it back.</summary>
+    private (int Start, string Word)? kept;
 
     public FixInfo? Last { get; private set; }
 
@@ -69,6 +71,7 @@ public sealed class Autocorrect
     {
         previous = text;
         undo = null;
+        kept = null;
         Expect(text, now);
     }
 
@@ -117,6 +120,7 @@ public sealed class Autocorrect
             if (before == last.After && current == last.After[..^1])
             {
                 ignored.Add(last.Original);
+                kept = (current.Length - last.Fixed.Length, last.Original);
                 if (last.Learn) Learned?.Invoke(last.Original);
                 Last = new FixInfo(FixKind.Undo, last.Fixed, last.Original);
                 Expect(current[..^last.Fixed.Length] + last.Original, now);
@@ -147,14 +151,18 @@ public sealed class Autocorrect
         if (start == end || (start > parts.Prefix.Length && current[start - 1] != ' ')) return null;
 
         var word = current[start..end];
-        if (IgnoredSet(options.IgnoredWords).Contains(word)) return null;
+        var undone = kept == (start, word);
+        kept = null;
+        if (undone) return null;
+        // Your own shortcut wins over the ignored words, which hold "brb" and the like from the start.
+        var shortcut = options.Shortcuts.GetValueOrDefault(word);
+        if (shortcut == null && IgnoredSet(options.IgnoredWords).Contains(word)) return null;
         var head = current[parts.Prefix.Length..start].TrimEnd();
         var sentenceStart = head.Length == 0 || ".!?".Contains(head[^1]);
 
-        var shortcut = options.Shortcuts.GetValueOrDefault(word);
         var fix = shortcut ?? Correct(word, sentenceStart, options.Capitals);
         if (fix == null) return null;
-        var kind = shortcut != null ? FixKind.Shortcut : words.ContainsKey(word.ToLowerInvariant()) ? FixKind.Capital : FixKind.Spelling;
+        var kind = shortcut != null ? FixKind.Shortcut : fix.Equals(word, StringComparison.OrdinalIgnoreCase) ? FixKind.Capital : FixKind.Spelling;
         Remember(new FixInfo(kind, word, fix));
         Fixes++;
 

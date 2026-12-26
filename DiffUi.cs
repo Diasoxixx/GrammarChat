@@ -94,12 +94,13 @@ public sealed partial class Plugin
             ImGui.PushStyleColor(ImGuiCol.Text, Theme.Bright);
             if (ImGui.SmallButton($"{label}##{id}{change}")) review.Taken[change] = !taken;
             ImGui.PopStyleColor(4);
-            var mineWords = part.Old.Trim().Replace(",", " ");
+            // Without the punctuation around it: "cant," would never match the word "cant".
+            var mineWords = string.Join(' ', part.Old.Split([' ', '\n', ','], StringSplitOptions.RemoveEmptyEntries).Select(w => w.Trim('.', '!', '?', ';', ':', '"', '(', ')')).Where(w => w.Length > 0));
             if (mineWords.Length > 0 && ImGui.BeginPopupContextItem($"keep##{id}{change}"))
             {
-                if (ImGui.Selectable($"Always keep \"{Short(mineWords.Replace('\n', ' '))}\" (add to My words)"))
+                if (ImGui.Selectable($"Always keep \"{Short(mineWords)}\" (add to My words)"))
                 {
-                    LearnWord(mineWords.Replace('\n', ' '));
+                    LearnWord(mineWords);
                     review.Taken[change] = false;
                 }
 

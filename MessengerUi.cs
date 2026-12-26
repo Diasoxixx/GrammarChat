@@ -300,7 +300,7 @@ public sealed partial class Plugin
         var review = ReviewFor(ref convo.Review, convo.Input, options[Math.Clamp(convo.ReviewIndex, 0, options.Count - 1)]);
         if (DrawDiff(review, key, ImGui.GetContentRegionAvail().X - 8f) is { } result)
         {
-            SetMessengerText(convo, result);
+            TakeSuggestion(convo, result);
             convo.ReviewOpen = false;
             convo.Review = null;
         }
@@ -357,7 +357,7 @@ public sealed partial class Plugin
             {
                 if (WrappedChip($"##chip{index}", text, width))
                 {
-                    if (index < options) SetMessengerText(convo, convo.Check.Options[index]);
+                    if (index < options) TakeSuggestion(convo, convo.Check.Options[index]);
                     else if (convo.Draft is { } draft)
                     {
                         SetMessengerText(convo, draft);
@@ -681,7 +681,7 @@ public sealed partial class Plugin
 
         if (convo.Check.For != convo.Input) return;
         var pick = drawKeys.PickPressed();
-        if (pick >= 0 && pick < convo.Check.Options.Count) SetMessengerText(convo, convo.Check.Options[pick]);
+        if (pick >= 0 && pick < convo.Check.Options.Count) TakeSuggestion(convo, convo.Check.Options[pick]);
     }
 
     /// <summary>Up and Down bring back what you sent before, like a command line. Only while the box is empty or showing one.</summary>

@@ -23,7 +23,8 @@ public sealed partial class Plugin
     /// <summary>The suggestions for one box, and where to draw them.</summary>
     private sealed record ExternalPopup(
         BoxKind Kind, NativeBox? Native, string WindowKey, string Window, string Original, string Prefix,
-        Vector2 Pos, Vector2 Size, IReadOnlyList<string> Options, string Status, uint InputId = 0, uint InputWindowId = 0);
+        Vector2 Pos, Vector2 Size, IReadOnlyList<string> Options, string Status, uint InputId = 0, uint InputWindowId = 0,
+        bool Teaches = false);
 
     /// <summary>One trip to a plugin's box: read its text for a check, or put a suggestion in.</summary>
     private sealed class BoxJob
@@ -486,6 +487,7 @@ public sealed partial class Plugin
                 {
                     Prefix = parts.Prefix,
                     Options = checkedText.Options,
+                    Teaches = !checkedText.Correct,
                     Status = checkedText.Options.Count == 0 ? (checkedText.Note.Length > 0 ? checkedText.Note : "No problems found.")
                         : PickHint() + (checkedText.Note.Length > 0 ? " " + checkedText.Note : ""),
                 };
@@ -567,6 +569,7 @@ public sealed partial class Plugin
             }
 
             ApplyNative(popup, text);
+            CountTaken();
             return;
         }
 
@@ -577,6 +580,12 @@ public sealed partial class Plugin
             WindowKey = popup.WindowKey, Pos = popup.Pos, Size = popup.Size, Deadline = Environment.TickCount64 + 2000,
         };
         externalPopup = popup with { Status = "Putting it in..." };
+        CountTaken();
+
+        void CountTaken()
+        {
+            if (popup.Teaches) NoteMistakes(popup.Original[Math.Min(popup.Prefix.Length, popup.Original.Length)..], option);
+        }
     }
 
     /// <summary>The game keeps its own copy of a box's text while it has focus, so the focus is dropped first.</summary>

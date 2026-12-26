@@ -87,7 +87,8 @@ public sealed record ChatChannel(string Key, string Label, string Command, XivCh
 }
 
 /// <summary>The newest grammar check of a message box. It only counts while the box still holds For.</summary>
-public sealed record ImCheck(string For, IReadOnlyList<string> Options, string Status, bool Busy)
+/// <param name="Teaches">The options fix mistakes, so taking one counts on the My mistakes page. Not for rewrites, or when nothing was wrong.</param>
+public sealed record ImCheck(string For, IReadOnlyList<string> Options, string Status, bool Busy, bool Teaches = false)
 {
     public static readonly ImCheck None = new("", [], "", false);
 }
@@ -444,7 +445,7 @@ public sealed partial class Plugin
                 if (convo.CheckQuiet && checkedText.Correct) checkedText = checkedText with { Options = [], Note = "" };
                 var status = checkedText.Options.Count > 0 ? PickHint() + (checkedText.Note.Length > 0 ? " " + checkedText.Note : "")
                     : convo.CheckQuiet ? "" : checkedText.Note.Length > 0 ? checkedText.Note : "No problems found.";
-                convo.Check = new ImCheck(input, checkedText.Options, status, false);
+                convo.Check = new ImCheck(input, checkedText.Options, status, false, !checkedText.Correct);
             }
             catch (Exception) when (cancel.IsCancellationRequested)
             {

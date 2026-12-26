@@ -581,10 +581,12 @@ public sealed partial class Plugin : IDalamudPlugin
         {
             CopyText(full);
             popupFor = null;
+            if (!r.Correct) NoteMistakes(r.Original, option);
         }
         else
         {
             WriteToChatBar(full);
+            if (!r.Correct) NoteMistakes(r.Original, option);
         }
     }
 

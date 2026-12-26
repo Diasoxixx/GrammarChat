@@ -232,6 +232,8 @@ public sealed class Configuration : AiOptions, IPluginConfiguration
     public bool FriendMemory { get; set; }
     /// <summary>Offer a summary of what you missed in messenger windows. Sends those messages to the model when you press it.</summary>
     public bool CatchUp { get; set; }
+    /// <summary>Count what the suggestions you take fixed (My mistakes page). Kept on the PC.</summary>
+    public bool TrackMistakes { get; set; } = true;
     public bool FriendNudgeInChat { get; set; } = true;
     public int FriendQuietMinutes { get; set; } = 10;
     /// <summary>Your keyboard shortcuts (Keys tab).</summary>
