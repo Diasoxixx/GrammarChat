@@ -230,6 +230,8 @@ public sealed class Configuration : AiOptions, IPluginConfiguration
     public bool VoiceCheckAfter { get; set; } = true;
     /// <summary>Remember what matters to each friend and remind you to follow up. Sends the new chat lines to your Reply model.</summary>
     public bool FriendMemory { get; set; }
+    /// <summary>Offer a summary of what you missed in messenger windows. Sends those messages to the model when you press it.</summary>
+    public bool CatchUp { get; set; }
     public bool FriendNudgeInChat { get; set; } = true;
     public int FriendQuietMinutes { get; set; } = 10;
     /// <summary>Your keyboard shortcuts (Keys tab).</summary>

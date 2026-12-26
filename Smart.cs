@@ -214,6 +214,7 @@ public sealed partial class Plugin
 
         changed |= DrawVoiceSettings();
         changed |= DrawFriendSettings();
+        changed |= DrawCatchUpSettings();
 
         Heading("Ask your logs");
         Theme.Hint("In the history browser, \"Ask the AI\" answers a question from one person's log or from every log, and shows the lines it used. " +

@@ -155,6 +155,9 @@ public sealed partial class Plugin
         public int ReviewIndex;
         public DiffReview? Review;
         public string Instruction = "";
+        /// <summary>The summary of what you missed, while it shows, and the newest message you were caught up to.</summary>
+        public CatchUpNote? CatchUp;
+        public volatile LogEntry? CaughtUpTo;
 
         // What you sent here, for Up and Down in the message box.
         public readonly List<string> Sent = [];
@@ -231,6 +234,7 @@ public sealed partial class Plugin
     private void CloseConversation(Conversation convo)
     {
         convo.Open = false;
+        convo.CatchUp = null;
         if (activeTab == convo.Key) activeTab = null;
         SaveOpenConversations();
     }

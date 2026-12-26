@@ -17,7 +17,7 @@ public sealed partial class Plugin
         ImGui.SetNextWindowSize(new Vector2(760, 620), ImGuiCond.FirstUseEver);
         ImGui.SetNextWindowSizeConstraints(new Vector2(620, 420), new Vector2(float.MaxValue, float.MaxValue));
         using var theme = Theme.Push(); // Popped after End, so other plugins keep their own look.
-        if (ImGui.Begin("Grammar Chat v0.52.0###GrammarChatUi", ref open))
+        if (ImGui.Begin("Grammar Chat v0.53.0###GrammarChatUi", ref open))
         {
             DrawBanner();
             if (config.UseAi && !Ai.Ready(config))
@@ -94,7 +94,12 @@ public sealed partial class Plugin
         foreach (var (name, icon, _) in Pages())
         {
             var pos = ImGui.GetCursorScreenPos();
-            if (ImGui.InvisibleButton($"##menu{name}", size)) settingsPage = name;
+            if (ImGui.InvisibleButton($"##menu{name}", size))
+            {
+                settingsPage = name;
+                confirmDelete = friendForgetArmed = false; // "Click again to delete" doesn't wait for you on another page.
+            }
+
             var chosen = settingsPage == name;
             var hovered = ImGui.IsItemHovered();
             if (chosen || hovered) dl.AddRectFilled(pos, pos + size, Theme.U(Theme.A(Theme.Violet, chosen ? 0.38f : 0.18f)), 6f, ImDrawFlags.None);

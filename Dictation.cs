@@ -35,9 +35,15 @@ public static class Dictation
     public static string Key(Configuration config)
     {
         if (config.VoiceApiKey.Trim().Length > 0) return config.VoiceApiKey.Trim();
+        // "Custom" can be two different servers. A key only goes to the one it was saved for.
+        if (config.VoiceService == CustomId && !SameServer(config.VoiceUrl, config.CustomUrl)) return "";
         if (config.Provider == config.VoiceService) return config.ApiKey;
         return config.ProviderSlots.TryGetValue(config.VoiceService, out var slot) ? slot.ApiKey : "";
     }
+
+    private static bool SameServer(string one, string other) =>
+        Uri.TryCreate(one.Trim(), UriKind.Absolute, out var a) && Uri.TryCreate(other.Trim(), UriKind.Absolute, out var b)
+        && a.Scheme == b.Scheme && a.Host.Equals(b.Host, StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
     /// Words that help the service spell game names right. Speech-to-text reads this as earlier text, so it is kept short.

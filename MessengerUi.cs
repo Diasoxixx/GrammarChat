@@ -190,6 +190,7 @@ public sealed partial class Plugin
         }
 
         DrawFriendNudge(convo);
+        DrawCatchUp(convo);
 
         // The message box grows downward as the text wraps, and the message list gives up that room.
         convo.InputHeight = InputHeightFor(convo);
@@ -209,6 +210,7 @@ public sealed partial class Plugin
                 DrawTextMenuItems(convo);
                 if (ImGui.Selectable("Copy conversation")) CopyText(ConversationText(convo));
                 if (ImGui.Selectable("Clear this window (the log is kept)")) { convo.Messages.Clear(); convo.Heights.Clear(); }
+                if (CatchUpReady && convo.Messages.Count > 0 && ImGui.Selectable("Catch me up")) { convo.CatchUp = null; StartCatchUp(convo); }
                 if (convo.Channel == null && ImGui.Selectable("Person card")) OpenCard(convo.Key);
                 if (ImGui.Selectable("View all history")) OpenHistory(convo.Key);
                 if (ImGui.Selectable(NoteFor(convo.Key).Length > 0 ? "Edit the note on this contact" : "Add a note to this contact")) OpenHistory(convo.Key);
@@ -1183,7 +1185,9 @@ public sealed partial class Plugin
         if (!settings.ShowWholeConversation)
         {
             var shown = settings.ShownMessages;
-            if (ImGui.SliderInt("Messages shown", ref shown, 20, 1000)) { settings.ShownMessages = shown; changed = true; }
+            if (ImGui.SliderInt("Messages shown", ref shown, 20, 1000)) { settings.ShownMessages = Math.Clamp(shown, 20, 1000); changed = true; }
+            // Open windows only hold what was asked for before, so read the rest.
+            if (ImGui.IsItemDeactivatedAfterEdit()) ReloadConversations();
         }
         var myName = settings.MyName;
         if (ImGui.InputText("My name in windows", ref myName, 30)) { settings.MyName = myName; changed = true; }

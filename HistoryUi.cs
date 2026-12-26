@@ -607,6 +607,8 @@ public sealed partial class Plugin
             convo.Recall = -1;
             convo.Recalled = null;
             convo.Unread = 0;
+            convo.CatchUp = null;
+            convo.CaughtUpTo = null;
         }
 
         contacts = contacts.Where(c => !string.Equals(c.Player, key, StringComparison.OrdinalIgnoreCase)).ToList();

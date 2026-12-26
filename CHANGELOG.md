@@ -1,4 +1,6 @@
-# 0.52.0
+# 0.53.0
+**Catch me up.** Come back to a busy chat and get a short summary: what needs you first, then plans and what people talked about. Turn it on in the Smart tab. A messenger window then offers it after 8 or more messages since you last wrote, and it is in the window's right-click menu. The messages go to your Reply model only when you press it, for a little credit, and nothing is sent to chat.
+
 **Person card.** A small window about someone you chat with: your note (type in it to change it), when you last talked and the last things you both said, what comes up a lot, when you mostly talk, and what Friend memory knows. Open it by clicking a name on the Today page, or by right-clicking someone in the game, the history browser or their messenger window. It comes from the chat logs on your PC, without the AI.
 
 **Today page.** A new first page in the window (or type /gim today):
@@ -17,6 +19,9 @@
 In a messenger window the message waits: press Enter again to send it anyway, or move it to the right person's window. In the game's chat bar a note shows above the bar, with a button that changes who it's for. It works without the AI, nothing leaves your PC, and nothing is sent by itself. It is on; turn it off in the Smart tab.
 
 Fixed:
+- Raising "Messages shown" shows the older messages in windows that are already open.
+- "Click again to delete" is called off when you go to another page.
+- Voice typing with your own server no longer sends it the key you saved for a different custom AI server.
 - A note typed just before the game or the plugin closes is saved.
 - "Ask" on a friend reminder no longer ticks it off when the line did not fit in your message.
 - Forgetting someone while the AI was still reading your chat with them no longer brings the memory back.
