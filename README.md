@@ -37,6 +37,7 @@ A Dalamud plugin for Final Fantasy XIV that fixes the grammar in your messages, 
 - **Ctrl+R** drafts an answer to your latest tell or party message.
 - Right-click a player to reply to that person.
 - Tell it how to answer (agree, say no politely, and so on) before it writes.
+- **Other plugins:** copy a message, press **Ctrl+R** in the plugin's text box, and click the draft to put it in. In **AetherLove** it can read the open chat by itself. Off until you turn it on in the Replies tab.
 - **Sounds like me:** learns your style from your own past messages.
 - **Game-aware replies:** can mention your job, where you are, or that you're in a duty.
 
@@ -136,8 +137,8 @@ You use your own account and key, and the service may charge you.
 ## Privacy
 
 - **Text you check goes to the service you chose.** With AI off, it goes to the public LanguageTool server, unless you set your own.
-- **Reply drafts** also send recent messages from that conversation, including what the other person wrote. **Ask the AI**, **Catch me up**, **Friend memory** and **Write with AI** (Say hello again) send lines from your chat logs. **Sounds like me** sends examples of your own messages.
-- **Off until you turn them on:** checking while you type, automatic reply drafts, Sounds like me, game-aware replies, voice typing, Friend memory, Catch me up, the tone check and Write with AI.
+- **Reply drafts** also send recent messages from that conversation, including what the other person wrote. In other plugins, that is the message you copied, or the open AetherLove chat if you turned that on. **Ask the AI**, **Catch me up**, **Friend memory** and **Write with AI** (Say hello again) send lines from your chat logs. **Sounds like me** sends examples of your own messages.
+- **Off until you turn them on:** checking while you type, reading AetherLove chats, automatic reply drafts, Sounds like me, game-aware replies, voice typing, Friend memory, Catch me up, the tone check and Write with AI.
 - **Voice** is recorded only while you hold the key, then sent to the speech service you chose.
 - **Chat logs are on by default** and saved as plain text on your PC, along with your notes, settings and API keys. You can turn the logs off.
 - With an AI running on your own PC, your text stays there. Voice typing has its own service setting.

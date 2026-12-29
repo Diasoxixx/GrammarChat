@@ -28,6 +28,7 @@ public sealed partial class Plugin
         "plans" => config.FindPlans,
         "mistakes" => config.TrackMistakes,
         "catchup" => config.CatchUp,
+        "aetherlove" => config.ReadAetherLove,
         "wrong" => config.WrongChatWarning,
         _ => null,
     };
@@ -41,6 +42,7 @@ public sealed partial class Plugin
             case "plans": config.FindPlans = on; break;
             case "mistakes": config.TrackMistakes = on; break;
             case "catchup": config.CatchUp = on; break;
+            case "aetherlove": config.ReadAetherLove = on; break;
             case "wrong": config.WrongChatWarning = on; break;
         }
     }

@@ -21,10 +21,11 @@ public sealed partial class Plugin
     private enum BoxKind { Plugin, Game }
 
     /// <summary>The suggestions for one box, and where to draw them.</summary>
+    /// <param name="IsReply">A drafted reply. Asking for it takes you out of the box, so it stays until you use or close it.</param>
     private sealed record ExternalPopup(
         BoxKind Kind, NativeBox? Native, string WindowKey, string Window, string Original, string Prefix,
         Vector2 Pos, Vector2 Size, IReadOnlyList<string> Options, string Status, uint InputId = 0, uint InputWindowId = 0,
-        bool Teaches = false);
+        bool Teaches = false, bool IsReply = false);
 
     /// <summary>One trip to a plugin's box: read its text for a check, or put a suggestion in.</summary>
     private sealed class BoxJob
@@ -119,7 +120,7 @@ public sealed partial class Plugin
 
         // Put the suggestions away once you leave the box for good, or type in another window.
         // Clicking the suggestions themselves is fine.
-        if (externalPopup is { Kind: BoxKind.Plugin } open && boxJob == null && !externalBusy && !externalPopupHot)
+        if (externalPopup is { Kind: BoxKind.Plugin } open && boxJob == null && !externalBusy && !externalPopupHot && !open.IsReply)
         {
             if (!io.WantTextInput)
             {
@@ -135,7 +136,7 @@ public sealed partial class Plugin
 
         // Typing in the box after the check makes the suggestions out of date, so they go away.
         var typed = TypedSomething();
-        if (typed && externalPopup is { Kind: BoxKind.Plugin } stale && boxJob == null && io.WantTextInput && window == stale.WindowKey)
+        if (typed && externalPopup is { Kind: BoxKind.Plugin, IsReply: false } stale && boxJob == null && io.WantTextInput && window == stale.WindowKey)
         {
             popupGeneration++; // A check still running for the old text won't bring them back.
             externalCancel?.Cancel(); // And it stops, so the next check can start right away.
@@ -162,12 +163,15 @@ public sealed partial class Plugin
                 inputId, inputWindowId);
         }
 
+        if (allowed && drawKeys.Pressed(HotkeyAction.Reply)) StartOtherReply(window, pos, size);
+
         // The suggestion shortcuts (Ctrl+1 to Ctrl+5 unless you changed them) put a suggestion in.
         var pick = drawKeys.PickPressed();
         if (pick >= 0 && externalPopup is { } popup && (popup.Kind == BoxKind.Game || allowed) && pick < popup.Options.Count)
             UseOption(popup, popup.Options[pick], (ushort)config.Hotkeys.Pick(pick).Key);
 
         DrawExternalPopup();
+        DrawOtherAsk();
         DrawToast();
     }
 
@@ -673,7 +677,9 @@ public sealed partial class Plugin
 
             }
 
-            if (popup.Options.Count > 0 && config.ReviewChanges)
+            if (popup.IsReply && Theme.Quiet("Close##extReply")) CloseReplyPopup();
+
+            if (popup.Options.Count > 0 && config.ReviewChanges && !popup.IsReply)
             {
                 if (Theme.Quiet(externalReviewOpen ? "Hide changes##extHide" : "Review changes##extShow", externalReviewOpen))
                 {

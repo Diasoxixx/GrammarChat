@@ -166,7 +166,7 @@ public sealed partial class Plugin : IDalamudPlugin
         // Typing in another plugin's text box or a messenger window is handled while drawing those instead.
         var check = updateKeys.Pressed(HotkeyAction.Check) | Interlocked.Exchange(ref checkForUpdate, 0) == 1;
         if (check && !externalActive && !messengerInputActive && !CheckNativeBox()) CheckChatBar();
-        if (updateKeys.Pressed(HotkeyAction.Reply) && !messengerInputActive) RequestReply();
+        if (updateKeys.Pressed(HotkeyAction.Reply) && !messengerInputActive && !externalActive) RequestReply();
 
         // The suggestion shortcuts for the chat bar's popup, while you are typing in the chat bar.
         var pick = updateKeys.PickPressed();

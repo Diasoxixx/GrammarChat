@@ -383,6 +383,14 @@ public sealed partial class Plugin
         if (ImGui.Checkbox("Draft a reply when a party message arrives", ref partyDrafts)) { config.DraftPartyReplies = partyDrafts; changed = true; }
         Theme.Hint($"{KeyLabel(HotkeyAction.Reply)} drafts a reply to your latest tell or party message, or right-click a player and pick Reply to this person. Nothing is sent for you.");
 
+        Heading("Replies in other plugins");
+        Theme.Hint($"Copy a message in any plugin, click in the box you type in, and press {KeyLabel(HotkeyAction.Reply)}. The draft goes in that box when you click it. " +
+                   "Needs \"Text boxes in other plugins\" on, in the Grammar tab.");
+        var aetherLove = config.ReadAetherLove;
+        if (ImGui.Checkbox("Read my open AetherLove chat, so I don't have to copy", ref aetherLove)) { config.ReadAetherLove = aetherLove; changed = true; }
+        Theme.Hint("Works in AetherLove's match chat and its Messenger app. When you ask for a draft, the newest messages of the open chat, also what the other person wrote, " +
+                   $"go to {Providers.Get(config.Provider).Name}. AetherLove encrypts those chats, so think about whether they would mind. Nothing is saved. An AetherLove update can break this; copying still works then.");
+
         Heading("How replies sound");
         if (ReplyStyleCombo("Reply prompt", "", 0)) changed = true;
         Theme.Hint("Choose the prompt replies use: one of your reply styles, or one of your Grammar styles. You can also switch in a messenger window, or with /grammar replystyle <name>.");

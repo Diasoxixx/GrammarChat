@@ -1,3 +1,11 @@
+# 0.64.0
+**Replies in other plugins.** Copy a message in any plugin, click in the box you type in, and press Ctrl+R. Say how to answer, and the draft shows next to the window. Click it to put it in the box. You send it yourself.
+
+**AetherLove.** Grammar Chat can read the chat you have open in AetherLove, in the match chat and the Messenger app, so there is nothing to copy. It is off; turn it on in the Replies tab. When you ask for a draft, the newest messages, also what the other person wrote, go to your AI service. Nothing is saved.
+
+Changed:
+- Ctrl+R in another plugin's text box drafts a reply for that plugin. Before, it answered your latest tell.
+
 # 0.63.0
 **Quick phrases that fill in.** Write {name}, {me}, {job}, {place}, {world} or {time} in a quick phrase, and it is filled in when you pick it: "Hi {name}, I'm in {place}". The Phrases menu shows the finished text, and it only goes in your message box. The list is under Quick phrases in the Messenger tab.
 
