@@ -37,7 +37,7 @@ A Dalamud plugin for Final Fantasy XIV that fixes the grammar in your messages, 
 - **Ctrl+R** drafts an answer to your latest tell or party message.
 - Right-click a player to reply to that person.
 - Tell it how to answer (agree, say no politely, and so on) before it writes.
-- **Other plugins:** copy a message, press **Ctrl+R** in the plugin's text box, and click the draft to put it in. In **AetherLove** it can read the open chat by itself. Off until you turn it on in the Replies tab.
+- **Other plugins:** copy a message, press **Ctrl+R** in the plugin's text box, and click the draft to put it in. In **AetherLove** it can read the open chat by itself. Off until you turn it on in the Replies tab. A **Reply** button shows beside the window while you type in an AetherLove chat, or in a chat box you marked.
 - **Sounds like me:** learns your style from your own past messages.
 - **Game-aware replies:** can mention your job, where you are, or that you're in a duty.
 

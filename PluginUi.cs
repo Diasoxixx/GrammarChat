@@ -386,6 +386,7 @@ public sealed partial class Plugin
         Heading("Replies in other plugins");
         Theme.Hint($"Copy a message in any plugin, click in the box you type in, and press {KeyLabel(HotkeyAction.Reply)}. The draft goes in that box when you click it. " +
                    "Needs \"Text boxes in other plugins\" on, in the Grammar tab.");
+        changed |= DrawChatBoxSettings();
         var aetherLove = config.ReadAetherLove;
         if (ImGui.Checkbox("Read my open AetherLove chat, so I don't have to copy", ref aetherLove)) { config.ReadAetherLove = aetherLove; changed = true; }
         Theme.Hint("Works in AetherLove's match chat and its Messenger app. When you ask for a draft, the newest messages of the open chat, also what the other person wrote, " +

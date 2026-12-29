@@ -1,6 +1,8 @@
 # 0.64.0
 **Replies in other plugins.** Copy a message in any plugin, click in the box you type in, and press Ctrl+R. Say how to answer, and the draft shows next to the window. Click it to put it in the box. You send it yourself.
 
+**Reply button.** While you type in another plugin's chat, a Reply button shows beside its window. In AetherLove it knows the match chat and Messenger once you let it read them; until then it shows for any box there that takes several lines. For another plugin, tick "This is a chat" once in the reply window or the Replies tab. Noticing a chat sends nothing. Turn the button off in the Replies tab.
+
 **AetherLove.** Grammar Chat can read the chat you have open in AetherLove, in the match chat and the Messenger app, so there is nothing to copy. It is off; turn it on in the Replies tab. When you ask for a draft, the newest messages, also what the other person wrote, go to your AI service. Nothing is saved.
 
 Changed:

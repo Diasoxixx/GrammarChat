@@ -49,6 +49,7 @@ public static class FindSetting
         new("Replies", "", "Draft a reply when a tell arrives", "automatic answer auto"),
         new("Replies", "", "Ask me how to answer first", "instruction"),
         new("Replies", "", "Draft a reply when a party message arrives", "automatic answer auto"),
+        new("Replies", "Replies in other plugins", "Show a Reply button when I'm typing in a chat", "aetherlove aetherphone detect mark box"),
         new("Replies", "Replies in other plugins", "Read my open AetherLove chat, so I don't have to copy", "aetherphone copy paste clipboard dating match"),
         new("Replies", "How replies sound", "Reply prompt", "style tone preset"),
         new("Replies", "Edit or add a reply style", "New style name", "reply prompt custom delete"),

@@ -23,6 +23,7 @@ public sealed partial class Plugin
         public uint InputId;
         public uint InputWindowId;
         public string BoxText = "";
+        public ChatBox Box = new();
         /// <summary>The chat that was read, or null when you give the message yourself.</summary>
         public OtherChat? Chat;
         public string Said = "";
@@ -33,15 +34,13 @@ public sealed partial class Plugin
 
     private OtherAsk? otherAsk;
 
-    /// <summary>The reply shortcut, pressed in another plugin's text box.</summary>
-    private void StartOtherReply(string window, Vector2 pos, Vector2 size)
+    /// <summary>The reply shortcut in another plugin's text box, or the Reply button beside it.</summary>
+    private void StartOtherReply(OtherAsk ask)
     {
         if (externalBusy || boxJob != null) return;
-        var (inputId, inputWindowId) = ActiveBox();
-        var ask = new OtherAsk { WindowKey = window, Pos = pos, Size = size, InputId = inputId, InputWindowId = inputWindowId, BoxText = ActiveBoxText() };
         if (!config.UseAi || !Ai.Ready(config))
         {
-            toast = new Toast("Reply drafts need the AI turned on and set up in the Connection tab.", pos, size, BoxKind.Plugin, 240);
+            toast = new Toast("Reply drafts need the AI turned on and set up in the Connection tab.", ask.Pos, ask.Size, BoxKind.Plugin, 240);
             return;
         }
 
@@ -110,6 +109,15 @@ public sealed partial class Plugin
                 }
 
                 if (ImGui.IsItemHovered()) Theme.Tip($"The newest messages, also theirs, go to {Providers.Get(config.Provider).Name} when you ask for a draft. They are not saved.");
+            }
+            else
+            {
+                var marked = ChatBoxes.Find(config.ChatBoxes, ask.Box) != null;
+                if (ImGui.Checkbox("This is a chat: show a Reply button here##otherMark", ref marked))
+                {
+                    ChatBoxes.Mark(config.ChatBoxes, ask.Box, marked);
+                    PluginInterface.SavePluginConfig(config);
+                }
             }
 
             ImGui.PushStyleColor(ImGuiCol.Text, Theme.Cyan);

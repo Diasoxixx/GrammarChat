@@ -163,7 +163,7 @@ public sealed partial class Plugin
                 inputId, inputWindowId);
         }
 
-        if (allowed && drawKeys.Pressed(HotkeyAction.Reply)) StartOtherReply(window, pos, size);
+        if (allowed && drawKeys.Pressed(HotkeyAction.Reply)) { if (TypingBox(window, pos, size) is { } replyBox) StartOtherReply(replyBox); }
 
         // The suggestion shortcuts (Ctrl+1 to Ctrl+5 unless you changed them) put a suggestion in.
         var pick = drawKeys.PickPressed();
@@ -172,6 +172,7 @@ public sealed partial class Plugin
 
         DrawExternalPopup();
         DrawOtherAsk();
+        StepReplyButton(allowed, window, pos, size);
         DrawToast();
     }
 
