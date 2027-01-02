@@ -1,3 +1,6 @@
+# 0.65.0
+**Swap to party chat.** Each tell window has two buttons at the top: the person and Party. Press Party and the same window shows party chat; press the name to go back. What you typed stays with the chat you typed it in, and a new tell shows as a number on the name. With conversations in tabs, a Party button opens the Party tab.
+
 # 0.63.0
 **Quick phrases that fill in.** Write {name}, {me}, {job}, {place}, {world} or {time} in a quick phrase, and it is filled in when you pick it: "Hi {name}, I'm in {place}". The Phrases menu shows the finished text, and it only goes in your message box. The list is under Quick phrases in the Messenger tab.
 

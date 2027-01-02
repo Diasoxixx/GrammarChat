@@ -46,10 +46,13 @@ public sealed partial class Plugin
         if (convo.FocusWindow) { ImGui.SetNextWindowFocus(); convo.FocusWindow = false; }
 
         using var theme = PushWindowStyle();
-        var flash = settings.FlashOnUnread && convo.Unread > 0;
+        // After you press Party in a tell's window, the same window shows party chat.
+        var shown = PartyHost == convo ? GetConversation(PartyKey) : convo;
+        var unread = shown == convo ? convo.Unread : convo.Unread + shown.Unread;
+        var flash = settings.FlashOnUnread && unread > 0;
         if (flash) PushFlash();
         if (settings.Fade) ImGui.PushStyleVar(ImGuiStyleVar.Alpha, Math.Clamp(convo.Alpha, 0.1f, 1f));
-        var title = $"{convo.Title}{(convo.Unread > 0 ? $"  ({convo.Unread})" : "")}###GrammarChatIM_{convo.Key}";
+        var title = $"{shown.Title}{(unread > 0 ? $"  ({unread})" : "")}###GrammarChatIM_{convo.Key}";
         var keepOpen = true;
         // A new tell must never grab the keyboard from what you are doing.
         var visible = ImGui.Begin(title, ref keepOpen, ImGuiWindowFlags.NoFocusOnAppearing);
@@ -57,8 +60,9 @@ public sealed partial class Plugin
 
         if (visible)
         {
-            if (settings.Fade) convo.Alpha = NextFade(convo.Alpha, convo.Unread > 0);
-            DrawConversationBody(convo);
+            if (settings.Fade) convo.Alpha = NextFade(convo.Alpha, unread > 0);
+            if (convo.Channel == null) shown = DrawPartySwitch(convo, shown);
+            DrawConversationBody(shown);
             if (!settings.XimStyle) Theme.InnerGlow(false);
         }
 
@@ -107,6 +111,9 @@ public sealed partial class Plugin
                     if (drawn)
                     {
                         activeTab = convo.Key;
+                        // Once party chat has a tab, the tabs do the swapping.
+                        if (convo.Channel == null && !tabs.Any(c => c.Key == PartyKey)
+                            && ToolButton("##toParty", FontAwesomeIcon.Users, PartyLabel(), PartyTip, true)) SwapToParty(convo);
                         DrawConversationBody(convo);
                         ImGui.EndTabItem();
                     }
@@ -155,6 +162,38 @@ public sealed partial class Plugin
         var color = Theme.Mix(new Vector4(0.10f, 0.05f, 0.16f, 1f), Theme.Magenta, 0.30f + 0.45f * pulse);
         ImGui.PushStyleColor(ImGuiCol.TitleBg, color);
         ImGui.PushStyleColor(ImGuiCol.TitleBgActive, color);
+    }
+
+    // ---- Swapping between a tell and party chat ----
+
+    private const string PartyTip = "Swap to party chat";
+
+    private static string CountLabel(string name, int unread) => unread > 0 ? $"{name} ({(unread > 99 ? "99+" : unread)})" : name;
+
+    private string PartyLabel() => CountLabel("Party", conversations.TryGetValue(PartyKey, out var party) ? party.Unread : 0);
+
+    /// <summary>Two buttons at the top of a tell's window: the person and party chat. Returns the one the window shows now.</summary>
+    private Conversation DrawPartySwitch(Conversation tell, Conversation shown)
+    {
+        const float between = 5f;
+        var inParty = shown != tell;
+        var person = CountLabel(ShortName(tell.Title), tell.Unread);
+        var party = PartyLabel();
+        var wide = ToolWidth(person, true) + between + ToolWidth(party, true) <= ImGui.GetContentRegionAvail().X;
+
+        if (ToolButton("##toTell", FontAwesomeIcon.User, person, $"Tells with {tell.Title}", wide, main: !inParty) && inParty) shown = SwapToTell(tell);
+        if (!inParty) MarkChosen();
+        ImGui.SameLine(0f, between);
+        if (ToolButton("##toParty", FontAwesomeIcon.Users, party, inParty ? "Party chat" : PartyTip, wide, main: inParty) && !inParty) shown = SwapToParty(tell);
+        if (inParty) MarkChosen();
+        return shown;
+    }
+
+    /// <summary>A line under the button just drawn, so you can see who gets your message in either window style.</summary>
+    private static void MarkChosen()
+    {
+        var (min, max) = (ImGui.GetItemRectMin(), ImGui.GetItemRectMax());
+        ImGui.GetWindowDrawList().AddRectFilled(new Vector2(min.X + 4f, max.Y - 2f), new Vector2(max.X - 4f, max.Y), ImGui.GetColorU32(ImGuiCol.CheckMark), 1f, ImDrawFlags.None);
     }
 
     // ---- Window contents -------------------------------------------------------------------------------------
