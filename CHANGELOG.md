@@ -1,4 +1,4 @@
-# 0.64.0
+# 0.66.0
 **Replies in other plugins.** Copy a message in any plugin, click in the box you type in, and press Ctrl+R. Say how to answer, and the draft shows next to the window. Click it to put it in the box. You send it yourself.
 
 **Reply button.** While you type in another plugin's chat, a Reply button shows beside its window. In AetherLove it knows the match chat and Messenger once you let it read them; until then it shows for any box there that takes several lines. For another plugin, tick "This is a chat" once in the reply window or the Replies tab. Noticing a chat sends nothing. Turn the button off in the Replies tab.
@@ -7,6 +7,9 @@
 
 Changed:
 - Ctrl+R in another plugin's text box drafts a reply for that plugin. Before, it answered your latest tell.
+
+# 0.65.0
+**Swap to party chat.** Each tell window has two buttons at the top: the person and Party. Press Party and the same window shows party chat; press the name to go back. What you typed stays with the chat you typed it in, and a new tell shows as a number on the name. With conversations in tabs, a Party button opens the Party tab.
 
 # 0.63.0
 **Quick phrases that fill in.** Write {name}, {me}, {job}, {place}, {world} or {time} in a quick phrase, and it is filled in when you pick it: "Hi {name}, I'm in {place}". The Phrases menu shows the finished text, and it only goes in your message box. The list is under Quick phrases in the Messenger tab.

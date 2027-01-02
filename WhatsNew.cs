@@ -11,8 +11,9 @@ public static class WhatsNew
 {
     public static readonly NewsItem[] All =
     [
-        new("0.64.0", "Replies in other plugins", "Copy a message in any plugin and press the reply shortcut in its text box. In AetherLove it can read the open chat by itself.",
+        new("0.66.0", "Replies in other plugins", "Copy a message in any plugin and press the reply shortcut in its text box. In AetherLove it can read the open chat by itself.",
             new("Replies", "Replies in other plugins", "Read my open AetherLove chat, so I don't have to copy"), "aetherlove"),
+        new("0.65.0", "Party button in tell windows", "Swap a tell window to party chat and back, in the same place. What you typed stays with the chat you typed it in.", null),
         new("0.63.0", "Quick phrases that fill in", "Write \"Hi {name}, I'm in {place}\" once, and the name and place are filled in when you pick it.",
             new("Messenger", "Quick phrases", "Quick phrases")),
         new("0.62.0", "Why this change", "In Review changes, point at a change to see a short rule, like \"don't = do not\".",

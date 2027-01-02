@@ -84,6 +84,7 @@ A Dalamud plugin for Final Fantasy XIV that fixes the grammar in your messages, 
 
 ### Messenger windows
 - Separate windows or tabs for tells, party, say, Free Company, linkshells and more.
+- A **Party** button in each tell window swaps it to party chat and back, in the same place.
 - A message box that wraps long text, with grammar check and reply drafts built in.
 - Quick phrases that fill in the name, place, job or time: "Hi {name}, I'm in {place}".
 - A private note for each contact, such as "raid lead, Tuesdays".
