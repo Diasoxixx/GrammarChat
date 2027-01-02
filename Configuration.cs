@@ -164,6 +164,12 @@ public sealed class Configuration : AiOptions, IPluginConfiguration
     public string ExternalFilter { get; set; } = "";
     /// <summary>How line breaks read from a plugin's box are treated: 0 Auto, 1 Keep, 2 Join (see BoxText).</summary>
     public int ExternalLineBreaks { get; set; }
+    /// <summary>Replies in AetherLove read the chat that is open there. Sends its newest messages to the model when you ask for a draft.</summary>
+    public bool ReadAetherLove { get; set; }
+    /// <summary>Show a Reply button beside another plugin's window while you type in one of its chats.</summary>
+    public bool ShowReplyButton { get; set; } = true;
+    /// <summary>The text boxes in other plugins that you marked as a chat.</summary>
+    public List<ChatBox> ChatBoxes { get; set; } = [];
     /// <summary>Plugin windows to leave alone (comma separated).</summary>
     public string ExternalIgnore { get; set; } = "";
     /// <summary>Ctrl+G also works in the game's own text boxes (party finder, mail, search info...).</summary>
