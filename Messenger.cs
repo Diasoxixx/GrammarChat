@@ -175,6 +175,8 @@ public sealed partial class Plugin
     private readonly List<Conversation> conversationOrder = [];
     private string? selectTab;
     private string? activeTab;
+    /// <summary>The tell whose window shows party chat right now, after you pressed Party in it. Only while party chat has no window of its own.</summary>
+    private string? partyFrom;
     private volatile bool messengerInputActive;
     private bool showMessengerTab;
     /// <summary>You are in another program, so a window that has the focus in the game isn't being read.</summary>
@@ -234,6 +236,21 @@ public sealed partial class Plugin
     private void OpenConversation(string key, bool takeFocus = true)
     {
         var convo = GetConversation(key);
+        if (takeFocus && PartyHost is { } host)
+        {
+            // Party chat is already on screen, in a tell's window.
+            if (key == PartyKey)
+            {
+                host.FocusWindow = true;
+                convo.FocusInput = true;
+                return;
+            }
+
+            // You asked for the tell, so its window goes back to it.
+            if (convo == host) partyFrom = null;
+        }
+
+        if (key == PartyKey) partyFrom = null;
         if (!convo.Open) { convo.Open = true; SaveOpenConversations(); }
         if (!takeFocus) return;
         convo.FocusWindow = true;
@@ -241,8 +258,54 @@ public sealed partial class Plugin
         selectTab = key;
     }
 
+    /// <summary>The tell whose window shows party chat instead, if there is one. With tabs, party chat simply gets a tab.</summary>
+    private Conversation? PartyHost =>
+        partyFrom != null && !config.Messenger.Tabbed
+        && conversations.TryGetValue(partyFrom, out var host) && host.Open
+        && !(conversations.TryGetValue(PartyKey, out var party) && party.Open) ? host : null;
+
+    /// <summary>Turns a tell's window into the party chat window, in the same place. Returns what the window shows now.</summary>
+    private Conversation SwapToParty(Conversation tell)
+    {
+        var party = GetConversation(PartyKey);
+        if (config.Messenger.Tabbed || party.Open)
+        {
+            // It has a tab or a window of its own, so go there.
+            OpenConversation(PartyKey);
+            return tell;
+        }
+
+        partyFrom = tell.Key;
+        return ShowSwapped(tell, party);
+    }
+
+    private Conversation SwapToTell(Conversation tell)
+    {
+        partyFrom = null;
+        return ShowSwapped(GetConversation(PartyKey), tell);
+    }
+
+    private static Conversation ShowSwapped(Conversation from, Conversation to)
+    {
+        // What you typed stays in the box it was typed in, so it can't end up in the wrong chat.
+        from.InputActive = false;
+        from.FocusedAt = 0;
+        to.FocusInput = true;
+        to.GoToEnd = true;
+        return to;
+    }
+
     private void CloseConversation(Conversation convo)
     {
+        if (convo.Key == PartyKey)
+        {
+            // Party chat in a tell's window: closing it closes that window.
+            var host = PartyHost;
+            partyFrom = null;
+            if (host != null) host.Open = false;
+        }
+        else if (convo.Key == partyFrom) partyFrom = null;
+
         convo.Open = false;
         convo.CatchUp = null;
         if (activeTab == convo.Key) activeTab = null;
@@ -310,7 +373,8 @@ public sealed partial class Plugin
             {
                 convo.Unread++;
                 // A window you closed stays quiet. Its messages are still kept for when you open it again.
-                if (convo.Open && config.Messenger.Sound is >= 1 and <= 16) UIGlobals.PlayChatSoundEffect((uint)config.Messenger.Sound);
+                var shown = convo.Open || (convo.Key == PartyKey && PartyHost != null);
+                if (shown && config.Messenger.Sound is >= 1 and <= 16) UIGlobals.PlayChatSoundEffect((uint)config.Messenger.Sound);
             }
         }
 
